@@ -84,7 +84,9 @@ enum {
     VIRT_PCIE_MMIO,
     VIRT_PCIE_PIO,
     VIRT_PLATFORM_BUS,
-    VIRT_PCIE_ECAM
+    VIRT_PCIE_ECAM,
+    VIRT_DRAM1,
+    VIRT_MY_DEV
 };
 
 enum {
@@ -94,6 +96,7 @@ enum {
     VIRTIO_COUNT = 8,
     PCIE_IRQ = 0x20, /* 32 to 35 */
     VIRT_PLATFORM_BUS_IRQ = 64, /* 64 to 95 */
+    MY_DEV_IRQ = 19,
 };
 
 #define VIRT_PLATFORM_BUS_NUM_IRQS 32

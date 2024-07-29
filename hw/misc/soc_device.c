@@ -5,6 +5,7 @@
 #include "qemu/module.h"
 #include "sysemu/device_tree.h"
 #include "qapi/error.h"
+#include "qemu/typedefs.h"
 
 #define SOC_DEVICE_NAME "dts_platform_device"
 #define SOC_DEVICE(obj) OBJECT_CHECK(socDeviceState, (obj), SOC_DEVICE_NAME)
@@ -12,7 +13,7 @@
 typedef struct socDeviceState {
     SysBusDevice parent_obj;
     MemoryRegion mmio;
-    uint32_t registers[16];
+    uint64_t registers[16];
     void *dts;
     qemu_irq irq;
 } socDeviceState;
@@ -31,13 +32,19 @@ static void soc_device_write(void *opaque, hwaddr addr, uint64_t value, unsigned
     uint32_t index = addr / 4;
 
     s->registers[index] = value;
-    qemu_irq_pulse(s->irq);
+    printf("%s: addr = %lx value = %lx\n", __FUNCTION__, addr, value);
+    //qemu_set_irq(s->irq, 1);
+    qemu_irq_lower(s->irq);
+    qemu_irq_raise(s->irq);
+    //qemu_irq_lower(s->irq);
 }
 
 static const MemoryRegionOps soc_device_ops = {
     .read = soc_device_read,
     .write = soc_device_write,
-    .endianness = DEVICE_NATIVE_ENDIAN
+    .endianness = DEVICE_NATIVE_ENDIAN,
+    .valid.max_access_size = 8,
+    .valid.min_access_size = 8,
 };
 
 
@@ -73,11 +80,12 @@ type_init(soc_device_register_types)
 /*
  * Create Test device.
  */
-DeviceState *soc_device_create(hwaddr addr);
-DeviceState *soc_device_create(hwaddr addr)
+DeviceState *soc_device_create(hwaddr addr, qemu_irq irq);
+DeviceState *soc_device_create(hwaddr addr, qemu_irq irq)
 {
     DeviceState *dev = qdev_new(SOC_DEVICE_NAME);
     sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
     sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, addr);
+    sysbus_connect_irq(SYS_BUS_DEVICE(dev), 0, irq);
     return dev;
 }

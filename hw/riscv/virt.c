@@ -56,8 +56,6 @@
 #include "qapi/qapi-visit-common.h"
 #include "hw/virtio/virtio-iommu.h"
 
-DeviceState *soc_device_create(hwaddr addr, qemu_irq irq);
-
 /* KVM AIA only supports APLIC MSI. APLIC Wired is always emulated by QEMU. */
 static bool virt_use_kvm_aia(RISCVVirtState *s)
 {
@@ -90,11 +88,6 @@ static const MemMapEntry virt_memmap[] = {
     [VIRT_PCIE_ECAM] =    { 0x30000000,    0x10000000 },
     [VIRT_PCIE_MMIO] =    { 0x40000000,    0x40000000 },
     [VIRT_DRAM] =         { 0x80000000,           0x0 },
-    [VIRT_DRAM1] =        { 0x180000000,           0x0 },
-    [VIRT_MY_DEV0] =       { 0x10200000,           0x1000 },
-    [VIRT_MY_DEV1] =       { 0x10201000,           0x1000 },
-    [VIRT_MY_DEV2] =       { 0x10202000,           0x1000 },
-    [VIRT_MY_DEV3] =       { 0x10203000,           0x1000 },
 };
 
 /* PCIe high mmio is fixed for RV32 */
@@ -934,89 +927,6 @@ static void create_fdt_uart(RISCVVirtState *s, const MemMapEntry *memmap,
     qemu_fdt_setprop_string(ms->fdt, "/chosen", "stdout-path", name);
 }
 
-static void create_fdt_soc_device(RISCVVirtState *s, const MemMapEntry *memmap,
-                            uint32_t irq_mmio_phandle)
-{
-    g_autofree char *name = NULL;
-    MachineState *ms = MACHINE(s);
-
-    name = g_strdup_printf("/soc/soc_device@%lx",
-        (long)memmap[VIRT_MY_DEV0].base);
-    qemu_fdt_add_subnode(ms->fdt, name);
-    {
-        static const char * const compat[1] = {
-            "dts_platform_driver,mmio"
-        };
-        qemu_fdt_setprop_string_array(ms->fdt, name, "compatible",
-                                      (char **)&compat, ARRAY_SIZE(compat));
-    }
-    qemu_fdt_setprop_cells(ms->fdt, name, "reg",
-        0x0, memmap[VIRT_MY_DEV0].base, 0x0, memmap[VIRT_MY_DEV0].size);
-    qemu_fdt_setprop_cell(ms->fdt, name, "interrupt-parent", irq_mmio_phandle);
-    if (s->aia_type == VIRT_AIA_TYPE_NONE) {
-        qemu_fdt_setprop_cell(ms->fdt, name, "interrupts", MY_DEV_IRQ0);
-    } else {
-        qemu_fdt_setprop_cells(ms->fdt, name, "interrupts", MY_DEV_IRQ0, 0x4);
-    }
-
-    name = g_strdup_printf("/soc/soc_device@%lx",
-        (long)memmap[VIRT_MY_DEV1].base);
-    qemu_fdt_add_subnode(ms->fdt, name);
-    {
-        static const char * const compat[1] = {
-            "dts_platform_driver,mmio"
-        };
-        qemu_fdt_setprop_string_array(ms->fdt, name, "compatible",
-                                      (char **)&compat, ARRAY_SIZE(compat));
-    }
-    qemu_fdt_setprop_cells(ms->fdt, name, "reg",
-        0x0, memmap[VIRT_MY_DEV1].base, 0x0, memmap[VIRT_MY_DEV1].size);
-    qemu_fdt_setprop_cell(ms->fdt, name, "interrupt-parent", irq_mmio_phandle);
-    if (s->aia_type == VIRT_AIA_TYPE_NONE) {
-        qemu_fdt_setprop_cell(ms->fdt, name, "interrupts", MY_DEV_IRQ1);
-    } else {
-        qemu_fdt_setprop_cells(ms->fdt, name, "interrupts", MY_DEV_IRQ1, 0x4);
-    }
-
-    name = g_strdup_printf("/soc/soc_device@%lx",
-        (long)memmap[VIRT_MY_DEV2].base);
-    qemu_fdt_add_subnode(ms->fdt, name);
-    {
-        static const char * const compat[1] = {
-            "dts_platform_driver,mmio"
-        };
-        qemu_fdt_setprop_string_array(ms->fdt, name, "compatible",
-                                      (char **)&compat, ARRAY_SIZE(compat));
-    }
-    qemu_fdt_setprop_cells(ms->fdt, name, "reg",
-        0x0, memmap[VIRT_MY_DEV2].base, 0x0, memmap[VIRT_MY_DEV2].size);
-    qemu_fdt_setprop_cell(ms->fdt, name, "interrupt-parent", irq_mmio_phandle);
-    if (s->aia_type == VIRT_AIA_TYPE_NONE) {
-        qemu_fdt_setprop_cell(ms->fdt, name, "interrupts", MY_DEV_IRQ2);
-    } else {
-        qemu_fdt_setprop_cells(ms->fdt, name, "interrupts", MY_DEV_IRQ2, 0x4);
-    }
-
-    name = g_strdup_printf("/soc/soc_device@%lx",
-        (long)memmap[VIRT_MY_DEV3].base);
-    qemu_fdt_add_subnode(ms->fdt, name);
-    {
-        static const char * const compat[1] = {
-            "dts_platform_driver,mmio"
-        };
-        qemu_fdt_setprop_string_array(ms->fdt, name, "compatible",
-                                      (char **)&compat, ARRAY_SIZE(compat));
-    }
-    qemu_fdt_setprop_cells(ms->fdt, name, "reg",
-        0x0, memmap[VIRT_MY_DEV3].base, 0x0, memmap[VIRT_MY_DEV3].size);
-    qemu_fdt_setprop_cell(ms->fdt, name, "interrupt-parent", irq_mmio_phandle);
-    if (s->aia_type == VIRT_AIA_TYPE_NONE) {
-        qemu_fdt_setprop_cell(ms->fdt, name, "interrupts", MY_DEV_IRQ3);
-    } else {
-        qemu_fdt_setprop_cells(ms->fdt, name, "interrupts", MY_DEV_IRQ3, 0x4);
-    }
-}
-
 static void create_fdt_rtc(RISCVVirtState *s, const MemMapEntry *memmap,
                            uint32_t irq_mmio_phandle)
 {
@@ -1112,8 +1022,6 @@ static void finalize_fdt(RISCVVirtState *s)
     create_fdt_reset(s, virt_memmap, &phandle);
 
     create_fdt_uart(s, virt_memmap, irq_mmio_phandle);
-
-    create_fdt_soc_device(s, virt_memmap, irq_mmio_phandle);
 
     create_fdt_rtc(s, virt_memmap, irq_mmio_phandle);
 }
@@ -1639,9 +1547,6 @@ static void virt_machine_init(MachineState *machine)
     memory_region_add_subregion(system_memory, memmap[VIRT_DRAM].base,
         machine->ram);
 
-    //memory_region_add_subregion(system_memory, memmap[VIRT_DRAM1].base,
-    //    machine->ram);
-
     /* boot rom */
     memory_region_init_rom(mask_rom, NULL, "riscv_virt_board.mrom",
                            memmap[VIRT_MROM].size, &error_fatal);
@@ -1672,11 +1577,6 @@ static void virt_machine_init(MachineState *machine)
     serial_mm_init(system_memory, memmap[VIRT_UART0].base,
         0, qdev_get_gpio_in(mmio_irqchip, UART0_IRQ), 399193,
         serial_hd(0), DEVICE_LITTLE_ENDIAN);
-
-    soc_device_create(memmap[VIRT_MY_DEV0].base, qdev_get_gpio_in(mmio_irqchip, MY_DEV_IRQ0));
-    soc_device_create(memmap[VIRT_MY_DEV1].base, qdev_get_gpio_in(mmio_irqchip, MY_DEV_IRQ1));
-    soc_device_create(memmap[VIRT_MY_DEV2].base, qdev_get_gpio_in(mmio_irqchip, MY_DEV_IRQ2));
-    soc_device_create(memmap[VIRT_MY_DEV3].base, qdev_get_gpio_in(mmio_irqchip, MY_DEV_IRQ3));
 
     sysbus_create_simple("goldfish_rtc", memmap[VIRT_RTC].base,
         qdev_get_gpio_in(mmio_irqchip, RTC_IRQ));

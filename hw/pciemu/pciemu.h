@@ -47,7 +47,8 @@ typedef struct PCIEMUDevice {
     DMAEngine dma;
 
     /* Memory Regions */
-    MemoryRegion mmio; /* BAR 0 (registers) */
+    MemoryRegion bar0; /* BAR 0 (registers) */
+    MemoryRegion bar2; /* BAR 2 (noc address space) */
 
     /* Registers in BAR0 */
     uint64_t reg[PCIEMU_HW_BAR0_REG_CNT];

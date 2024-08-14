@@ -1,6 +1,6 @@
-/* mmio.c - Memory Mapped IO operations
+/* bar0.c - Memory Mapped IO operations
  *
- * Official documentation on MMIO and memory operations can be found in :
+ * Official documentation on bar0 and memory operations can be found in :
  *    https://qemu.readthedocs.io/en/latest/devel/memory.html
  *
  * Copyright (c) 2023 Luiz Henrique Suraty Filho <luiz-dev@suraty.com>
@@ -17,13 +17,16 @@
 #include "irq.h"
 #include "pciemu_hw.h"
 
+#include <fcntl.h>
+#include <unistd.h>
+
 /* -----------------------------------------------------------------------------
  *  Private
  * -----------------------------------------------------------------------------
  */
 
 /**
- * pciemu_mmio_valid_access: Check whether the access is valid
+ * pciemu_bar0_valid_access: Check whether the access is valid
  *
  * The size verification here is not required.
  * (memory_region_access_valid function in QEMU core will filter those out)
@@ -31,13 +34,13 @@
  * @addr: address being accessed (relative to the Memory Region)
  * @size: read size in bytes (1, 2, 4, or 8)
  */
-static inline bool pciemu_mmio_valid_access(hwaddr addr, unsigned int size)
+static inline bool pciemu_bar0_valid_access(hwaddr addr, unsigned int size)
 {
     return (addr <= PCIEMU_HW_BAR0_END);
 }
 
 /**
- * pciemu_mmio_read: Callback for read operations
+ * pciemu_bar0_read: Callback for read operations
  *
  * Read from the memory region and return the correspondent value.
  * Only valid for regions with READ operations (mostly regiters)
@@ -46,11 +49,11 @@ static inline bool pciemu_mmio_valid_access(hwaddr addr, unsigned int size)
  * @addr: address being accessed (relative to the Memory Region)
  * @size: read size in bytes (1, 2, 4, or 8)
  */
-static uint64_t pciemu_mmio_read(void *opaque, hwaddr addr, unsigned int size)
+static uint64_t pciemu_bar0_read(void *opaque, hwaddr addr, unsigned int size)
 {
     PCIEMUDevice *dev = opaque;
     uint64_t val = ~0ULL;
-    if (!pciemu_mmio_valid_access(addr, size))
+    if (!pciemu_bar0_valid_access(addr, size))
         return val;
     switch (addr) {
     case PCIEMU_HW_BAR0_REG_0:
@@ -70,7 +73,7 @@ static uint64_t pciemu_mmio_read(void *opaque, hwaddr addr, unsigned int size)
 }
 
 /**
- * pciemu_mmio_write: Callback for write operations
+ * pciemu_bar0_write: Callback for write operations
  *
  * Write to the memory region.
  * For now, it writes to reg0 regardless of the address.
@@ -80,11 +83,11 @@ static uint64_t pciemu_mmio_read(void *opaque, hwaddr addr, unsigned int size)
  * @val: value to be written
  * @size: write size in bytes (1, 2, 4, or 8)
  */
-static void pciemu_mmio_write(void *opaque, hwaddr addr, uint64_t val,
+static void pciemu_bar0_write(void *opaque, hwaddr addr, uint64_t val,
                               unsigned size)
 {
     PCIEMUDevice *dev = opaque;
-    if (!pciemu_mmio_valid_access(addr, size))
+    if (!pciemu_bar0_valid_access(addr, size))
         return;
     switch (addr) {
     case PCIEMU_HW_BAR0_REG_0:
@@ -133,63 +136,232 @@ static void pciemu_mmio_write(void *opaque, hwaddr addr, uint64_t val,
  */
 
 /**
- * pciemu_mmio_reset: MMIO reset
+ * pciemu_bar0_reset: bar0 reset
  *
- * As the mmio block controls the device registers (reg),
+ * As the bar0 block controls the device registers (reg),
  * we just clean them up here.
  *
  * @dev: Instance of PCIEMUDevice object being used
  */
-void pciemu_mmio_reset(PCIEMUDevice *dev)
+void pciemu_bar0_reset(PCIEMUDevice *dev)
 {
     for (int i = 0; i < PCIEMU_HW_BAR0_REG_CNT; ++i)
         dev->reg[i] = 0;
 }
 
 /**
- * pciemu_mmio_init: MMIO initialization
+ * pciemu_bar0_init: bar0 initialization
  *
- * Initializes the MMIO block for the instantiated PCIEMUDevice object.
+ * Initializes the bar0 block for the instantiated PCIEMUDevice object.
  * Note that we receive a pointer for a PCIEMUDevice, but, due to the OOP hack
  * done by the QEMU Object Model, we can easily get the parent PCIDevice.
  *
  * @dev: Instance of PCIEMUDevice object being initialized
  * @errp: pointer to indicate errors
  */
-void pciemu_mmio_init(PCIEMUDevice *dev, Error **errp)
+void pciemu_bar0_init(PCIEMUDevice *dev, Error **errp)
 {
-    /* BAR 0 will have memory region described in mmio (pciemu_mmio_ops) */
+    /* BAR 0 will have memory region described in bar0 (pciemu_bar0_ops) */
     /* Keeping the BAR size as the page size of the guest */
-    memory_region_init_io(&dev->mmio, OBJECT(dev), &pciemu_mmio_ops, dev,
-                          "pciemu-mmio", qemu_target_page_size());
+    memory_region_init_io(&dev->bar0, OBJECT(dev), &pciemu_bar0_ops, dev,
+                          "pciemu-bar0", qemu_target_page_size());
     pci_register_bar(&dev->pci_dev, 0, PCI_BASE_ADDRESS_SPACE_MEMORY,
-                     &dev->mmio);
+                     &dev->bar0);
 }
 
 /**
- * pciemu_mmio_fini: MMIO finalization
+ * pciemu_bar0_fini: bar0 finalization
  *
- * Finalizes the MMIO block for the instantiated PCIEMUDevice object.
+ * Finalizes the bar0 block for the instantiated PCIEMUDevice object.
  * Note that we receive a pointer for a PCIEMUDevice, but, due to the OOP hack
  * done by the QEMU Object Model, we can easily get the parent PCIDevice.
  *
  * @dev: Instance of PCIEMUDevice object being finalized
  */
-void pciemu_mmio_fini(PCIEMUDevice *dev)
+void pciemu_bar0_fini(PCIEMUDevice *dev)
 {
-    pciemu_mmio_reset(dev);
+    pciemu_bar0_reset(dev);
 }
 
 /**
- * pciemu_mmio_ops: Memory region description
+ * pciemu_bar2_valid_access: Check whether the access is valid
+ *
+ * The size verification here is not required.
+ * (memory_region_access_valid function in QEMU core will filter those out)
+ *
+ * @addr: address being accessed (relative to the Memory Region)
+ * @size: read size in bytes (1, 2, 4, or 8)
+ */
+static inline bool pciemu_bar2_valid_access(hwaddr addr, unsigned int size)
+{
+    return (addr <= PCIEMU_HW_BAR2_END);
+}
+
+/**
+ * pciemu_bar2_read: Callback for read operations
+ *
+ * Read from the memory region and return the correspondent value.
+ * Only valid for regions with READ operations (mostly regiters)
+ *
+ * @opaque: opaque pointer that points to instantiated object
+ * @addr: address being accessed (relative to the Memory Region)
+ * @size: read size in bytes (1, 2, 4, or 8)
+ */
+static uint64_t pciemu_bar2_read(void *opaque, hwaddr addr, unsigned int size)
+{
+    PCIEMUDevice *dev = opaque;
+
+    printf("bar2 read:addr = %llx size = %d!\n", addr, size);
+    uint64_t val = ~0ULL;
+    if (!pciemu_bar2_valid_access(addr, size))
+        return val;
+    
+    // comm with peer
+    const char *qemu_cmd_fifo_req = "/tmp/qemu-fifo-req";
+    int qemu_req_fd = open(qemu_cmd_fifo_req, O_RDWR, 0644);
+    if (qemu_req_fd <=0)
+        printf("bar2 read:open req fifo error!\n");
+
+    qemuMmioCmd cmd;
+    cmd.rw = 0;
+    cmd.addr = addr;
+    cmd.length = size;
+    cmd.data = 0;
+
+    int size_fifo = write(qemu_req_fd, (void *)&cmd, sizeof(cmd));
+    printf("bar2 read:write req size:%d\n", size_fifo);
+
+    const char *qemu_cmd_fifo_resp = "/tmp/qemu-fifo-resp";
+    int qemu_resp_fd = open(qemu_cmd_fifo_resp, O_RDWR, 0644);
+    if (qemu_resp_fd <=0)
+        printf("bar2 read:open resp fifo error!\n");
+    
+    size_fifo = read(qemu_resp_fd, (void *)&cmd, sizeof(cmd));
+    printf("bar2 read:read resp size:%d\n", size_fifo);
+
+    val = cmd.data;
+    return val;
+}
+
+/**
+ * pciemu_bar2_write: Callback for write operations
+ *
+ * Write to the memory region.
+ * For now, it writes to reg0 regardless of the address.
+ *
+ * @opaque: opaque pointer that points to instantiated object
+ * @addr: address being written (relative to the Memory Region)
+ * @val: value to be written
+ * @size: write size in bytes (1, 2, 4, or 8)
+ */
+static void pciemu_bar2_write(void *opaque, hwaddr addr, uint64_t val,
+                              unsigned size)
+{
+    PCIEMUDevice *dev = opaque;
+    printf("bar2 write:addr = %llx size = %d!\n", addr, size);
+    if (!pciemu_bar2_valid_access(addr, size))
+        return;
+    
+    // comm with peer
+    const char *qemu_cmd_fifo_req = "/tmp/qemu-fifo-req";
+    int qemu_req_fd = open(qemu_cmd_fifo_req, O_RDWR, 0644);
+    if (qemu_req_fd <=0)
+        printf("bar2 write:open req fifo error!\n");
+
+    qemuMmioCmd cmd;
+    cmd.rw = 1;
+    cmd.addr = addr;
+    cmd.length = size;
+    cmd.data = val;
+
+    int size_fifo = write(qemu_req_fd, (void *)&cmd, sizeof(cmd));
+    printf("bar2 write:write req size:%d\n", size_fifo);
+}
+
+/* -----------------------------------------------------------------------------
+ *  Public
+ * -----------------------------------------------------------------------------
+ */
+
+/**
+ * pciemu_bar2_reset: bar2 reset
+ *
+ * As the bar2 block controls the device registers (reg),
+ * we just clean them up here.
+ *
+ * @dev: Instance of PCIEMUDevice object being used
+ */
+void pciemu_bar2_reset(PCIEMUDevice *dev)
+{
+
+}
+
+/**
+ * pciemu_bar2_init: bar2 initialization
+ *
+ * Initializes the bar2 block for the instantiated PCIEMUDevice object.
+ * Note that we receive a pointer for a PCIEMUDevice, but, due to the OOP hack
+ * done by the QEMU Object Model, we can easily get the parent PCIDevice.
+ *
+ * @dev: Instance of PCIEMUDevice object being initialized
+ * @errp: pointer to indicate errors
+ */
+void pciemu_bar2_init(PCIEMUDevice *dev, Error **errp)
+{
+    /* BAR 1 will have memory region described in bar2 (pciemu_bar2_ops) */
+    /* Keeping the BAR size as the page size of the guest */
+    memory_region_init_io(&dev->bar2, OBJECT(dev), &pciemu_bar2_ops, dev,
+                          "pciemu-bar2", 0x400000000);
+    pci_register_bar(&dev->pci_dev, 2, PCI_BASE_ADDRESS_MEM_TYPE_64 | PCI_BASE_ADDRESS_MEM_PREFETCH,
+                     &dev->bar2);
+}
+
+/**
+ * pciemu_bar0_fini: bar0 finalization
+ *
+ * Finalizes the bar0 block for the instantiated PCIEMUDevice object.
+ * Note that we receive a pointer for a PCIEMUDevice, but, due to the OOP hack
+ * done by the QEMU Object Model, we can easily get the parent PCIDevice.
+ *
+ * @dev: Instance of PCIEMUDevice object being finalized
+ */
+void pciemu_bar2_fini(PCIEMUDevice *dev)
+{
+    pciemu_bar2_reset(dev);
+}
+
+/**
+ * pciemu_bar0_ops: Memory region description
  *
  * Describes the operations and behavior (with callbacks)
- * of the device memory region dedicate for MMIO.
+ * of the device memory region dedicate for bar0.
  *
  */
-const MemoryRegionOps pciemu_mmio_ops = {
-    .read = pciemu_mmio_read,
-    .write = pciemu_mmio_write,
+
+/**
+ * pciemu_bar0_ops: Memory region description
+ *
+ * Describes the operations and behavior (with callbacks)
+ * of the device memory region dedicate for bar0.
+ *
+ */
+const MemoryRegionOps pciemu_bar0_ops = {
+    .read = pciemu_bar0_read,
+    .write = pciemu_bar0_write,
+    .endianness = DEVICE_NATIVE_ENDIAN,
+    .valid = {
+	.min_access_size = 4,
+	.max_access_size = 8,
+    },
+    .impl = {
+        .min_access_size = 4,
+        .max_access_size = 8,
+    },
+};
+
+const MemoryRegionOps pciemu_bar2_ops = {
+    .read = pciemu_bar2_read,
+    .write = pciemu_bar2_write,
     .endianness = DEVICE_NATIVE_ENDIAN,
     .valid = {
 	.min_access_size = 4,

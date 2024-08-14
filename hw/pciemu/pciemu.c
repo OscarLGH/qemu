@@ -34,7 +34,8 @@ static void pciemu_reset(PCIEMUDevice *dev)
 {
     pciemu_irq_reset(dev);
     pciemu_dma_reset(dev);
-    pciemu_mmio_reset(dev);
+    pciemu_bar0_reset(dev);
+    pciemu_bar2_reset(dev);
 }
 
 /* -----------------------------------------------------------------------------
@@ -58,7 +59,8 @@ static void pciemu_device_init(PCIDevice *pci_dev, Error **errp)
     PCIEMUDevice *dev = PCIEMU_DEVICE(pci_dev);
     pciemu_irq_init(dev, errp);
     pciemu_dma_init(dev, errp);
-    pciemu_mmio_init(dev, errp);
+    pciemu_bar0_init(dev, errp);
+    pciemu_bar2_init(dev, errp);
 }
 
 /**
@@ -76,7 +78,8 @@ static void pciemu_device_fini(PCIDevice *pci_dev)
     PCIEMUDevice *dev = PCIEMU_DEVICE(pci_dev);
     pciemu_irq_fini(dev);
     pciemu_dma_fini(dev);
-    pciemu_mmio_fini(dev);
+    pciemu_bar0_fini(dev);
+    pciemu_bar2_fini(dev);
 }
 
 /**

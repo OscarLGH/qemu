@@ -218,8 +218,13 @@ void pciemu_dma_reset(PCIEMUDevice *dev)
     dma->config.txdesc.len = 0;
     dma->config.cmd = 0;
 
+    int shm_fd = shm_open("gem5_share_memory", O_RDWR, 0666);
+    if (shm_fd == -1) {
+        printf("open gem5 share memory failed.");
+    }
+    dma->buff = mmap(shm_fd, 0x400000000, PROT_READ | PROT_WRITE, MAP_SHARED, shm_fd, 0);
     /* clear the internal buffer */
-    memset(dma->buff, 0, PCIEMU_HW_DMA_AREA_SIZE);
+    //memset(dma->buff, 0, PCIEMU_HW_DMA_AREA_SIZE);
 }
 
 /**

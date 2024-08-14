@@ -14,12 +14,26 @@
 /* forward declaration (defined in pciemu.h) to avoid circular reference */
 typedef struct PCIEMUDevice PCIEMUDevice;
 
-void pciemu_mmio_reset(PCIEMUDevice *dev);
+void pciemu_bar0_reset(PCIEMUDevice *dev);
 
-void pciemu_mmio_init(PCIEMUDevice *dev, Error **errp);
+void pciemu_bar0_init(PCIEMUDevice *dev, Error **errp);
 
-void pciemu_mmio_fini(PCIEMUDevice *dev);
+void pciemu_bar0_fini(PCIEMUDevice *dev);
 
-extern const MemoryRegionOps pciemu_mmio_ops;
+void pciemu_bar2_reset(PCIEMUDevice *dev);
+
+void pciemu_bar2_init(PCIEMUDevice *dev, Error **errp);
+
+void pciemu_bar2_fini(PCIEMUDevice *dev);
+
+extern const MemoryRegionOps pciemu_bar0_ops;
+extern const MemoryRegionOps pciemu_bar2_ops;
+
+typedef struct qemuMmioCmd {
+    bool rw;
+    int length;
+    uint64_t addr;
+    uint64_t data;
+} qemuMmioCmd;
 
 #endif /* PCIEMU_MMIO_H */

@@ -51,7 +51,7 @@ typedef enum DMAStatus {
 typedef struct DMAEngine {
     DMAConfig config;
     DMAStatus status;
-    uint8_t buff[PCIEMU_HW_DMA_AREA_SIZE];
+    uint8_t *buff;
 } DMAEngine;
 
 

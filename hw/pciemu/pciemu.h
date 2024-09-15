@@ -50,6 +50,15 @@ typedef struct PCIEMUDevice {
     MemoryRegion bar0; /* BAR 0 (registers) */
     MemoryRegion bar2; /* BAR 2 (noc address space) */
 
+    /* IPC comm interface.*/
+    bool has_soc_backend;
+    char *qemu_req_fd_name;
+    char *qemu_resp_fd_name;
+    char *soc_backend_shm_name;
+    int qemu_req_fd;
+    int qemu_resp_fd;
+    int shm_fd;
+
     /* Registers in BAR0 */
     uint64_t reg[PCIEMU_HW_BAR0_REG_CNT];
 } PCIEMUDevice;

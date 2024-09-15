@@ -167,6 +167,21 @@ void pciemu_bar0_init(PCIEMUDevice *dev, Error **errp)
                           "pciemu-bar0", qemu_target_page_size());
     pci_register_bar(&dev->pci_dev, 0, PCI_BASE_ADDRESS_SPACE_MEMORY,
                      &dev->bar0);
+
+    if (dev->has_soc_backend) {
+        if (dev->qemu_req_fd_name) {
+            dev->qemu_req_fd = open(dev->qemu_req_fd_name, O_RDWR, 0644);
+            if (dev->qemu_req_fd == -1) {
+                printf("open fifo %s failed.\n", dev->qemu_req_fd_name);
+            }
+        }
+        if (dev->qemu_resp_fd_name) {
+            dev->qemu_resp_fd = open(dev->qemu_resp_fd_name, O_RDWR, 0644);
+            if (dev->qemu_req_fd == -1) {
+                printf("open fifo %s failed.\n", dev->qemu_resp_fd_name);
+            }
+        }
+    }
 }
 
 /**
@@ -210,36 +225,31 @@ static inline bool pciemu_bar2_valid_access(hwaddr addr, unsigned int size)
 static uint64_t pciemu_bar2_read(void *opaque, hwaddr addr, unsigned int size)
 {
     PCIEMUDevice *dev = opaque;
-
-    printf("bar2 read:addr = %llx size = %d!\n", addr, size);
     uint64_t val = ~0ULL;
     if (!pciemu_bar2_valid_access(addr, size))
         return val;
-    
     // comm with peer
-    const char *qemu_cmd_fifo_req = "/tmp/qemu-fifo-req";
-    int qemu_req_fd = open(qemu_cmd_fifo_req, O_RDWR, 0644);
-    if (qemu_req_fd <=0)
-        printf("bar2 read:open req fifo error!\n");
+    if (dev->has_soc_backend) {
+        qemuMmioCmd cmd;
+        cmd.rw = 0;
+        cmd.addr = addr;
+        cmd.length = size;
+        cmd.data = 0;
 
-    qemuMmioCmd cmd;
-    cmd.rw = 0;
-    cmd.addr = addr;
-    cmd.length = size;
-    cmd.data = 0;
+        int size_fifo = write(dev->qemu_req_fd, (void *)&cmd, sizeof(cmd));
+        if (size_fifo != sizeof(cmd))
+            printf("bar2 read:write req size:%d\n", size_fifo);
 
-    int size_fifo = write(qemu_req_fd, (void *)&cmd, sizeof(cmd));
-    printf("bar2 read:write req size:%d\n", size_fifo);
+        size_fifo = read(dev->qemu_resp_fd, (void *)&cmd, sizeof(cmd));
+        if (size_fifo != sizeof(cmd))
+            printf("bar2 read:write req size:%d\n", size_fifo);
 
-    const char *qemu_cmd_fifo_resp = "/tmp/qemu-fifo-resp";
-    int qemu_resp_fd = open(qemu_cmd_fifo_resp, O_RDWR, 0644);
-    if (qemu_resp_fd <=0)
-        printf("bar2 read:open resp fifo error!\n");
-    
-    size_fifo = read(qemu_resp_fd, (void *)&cmd, sizeof(cmd));
-    printf("bar2 read:read resp size:%d\n", size_fifo);
+        val = cmd.data;
+    } else {
+        //printf("bar2 read:addr = %lx size = %d!\n", addr, size);
+        val = 0xdeadbeef;
+    }
 
-    val = cmd.data;
     return val;
 }
 
@@ -258,24 +268,23 @@ static void pciemu_bar2_write(void *opaque, hwaddr addr, uint64_t val,
                               unsigned size)
 {
     PCIEMUDevice *dev = opaque;
-    printf("bar2 write:addr = %llx size = %d!\n", addr, size);
     if (!pciemu_bar2_valid_access(addr, size))
         return;
-    
     // comm with peer
-    const char *qemu_cmd_fifo_req = "/tmp/qemu-fifo-req";
-    int qemu_req_fd = open(qemu_cmd_fifo_req, O_RDWR, 0644);
-    if (qemu_req_fd <=0)
-        printf("bar2 write:open req fifo error!\n");
+    if (dev->has_soc_backend) {
+        qemuMmioCmd cmd;
+        cmd.rw = 1;
+        cmd.addr = addr;
+        cmd.length = size;
+        cmd.data = val;
 
-    qemuMmioCmd cmd;
-    cmd.rw = 1;
-    cmd.addr = addr;
-    cmd.length = size;
-    cmd.data = val;
+        int size_fifo = write(dev->qemu_req_fd, (void *)&cmd, sizeof(cmd));
+        if (size_fifo != sizeof(cmd))
+            printf("bar2 read:write req size:%d\n", size_fifo);
 
-    int size_fifo = write(qemu_req_fd, (void *)&cmd, sizeof(cmd));
-    printf("bar2 write:write req size:%d\n", size_fifo);
+    } else {
+        //printf("bar2 write:addr = %lx size = %d!\n", addr, size);
+    }
 }
 
 /* -----------------------------------------------------------------------------
@@ -311,7 +320,7 @@ void pciemu_bar2_init(PCIEMUDevice *dev, Error **errp)
     /* BAR 1 will have memory region described in bar2 (pciemu_bar2_ops) */
     /* Keeping the BAR size as the page size of the guest */
     memory_region_init_io(&dev->bar2, OBJECT(dev), &pciemu_bar2_ops, dev,
-                          "pciemu-bar2", 0x400000000);
+                          "pciemu-bar2", 0x20000000);
     pci_register_bar(&dev->pci_dev, 2, PCI_BASE_ADDRESS_MEM_TYPE_64 | PCI_BASE_ADDRESS_MEM_PREFETCH,
                      &dev->bar2);
 }
@@ -328,6 +337,8 @@ void pciemu_bar2_init(PCIEMUDevice *dev, Error **errp)
 void pciemu_bar2_fini(PCIEMUDevice *dev)
 {
     pciemu_bar2_reset(dev);
+    close(dev->qemu_req_fd);
+    close(dev->qemu_resp_fd);
 }
 
 /**

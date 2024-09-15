@@ -20,6 +20,9 @@
 #include "irq.h"
 #include "mmio.h"
 
+#include "hw/qdev-properties.h"
+#include "hw/qdev-properties-system.h"
+
 /* -----------------------------------------------------------------------------
  *  Internal functions
  * -----------------------------------------------------------------------------
@@ -95,6 +98,15 @@ static void pciemu_device_reset(DeviceState *dev)
     pciemu_reset(PCIEMU_DEVICE(dev));
 }
 
+static Property pciemu_dev_properties[] = {
+    DEFINE_PROP_BOOL("has_soc_backend", PCIEMUDevice, has_soc_backend,
+                     true),
+    DEFINE_PROP_STRING("qemu_req_fd_name", PCIEMUDevice, qemu_req_fd_name),
+    DEFINE_PROP_STRING("qemu_resp_fd_name", PCIEMUDevice, qemu_resp_fd_name),
+    DEFINE_PROP_STRING("soc_backend_shm_name", PCIEMUDevice, soc_backend_shm_name),
+    DEFINE_PROP_END_OF_LIST(),
+};
+
 /* -----------------------------------------------------------------------------
  *  Class related functions
  * -----------------------------------------------------------------------------
@@ -125,6 +137,8 @@ static void pciemu_class_init(ObjectClass *klass, void *class_data)
     set_bit(DEVICE_CATEGORY_MISC, device_class->categories);
     device_class->desc = PCIEMU_DEVICE_DESC;
     device_class->reset = pciemu_device_reset;
+
+    device_class_set_props(device_class, pciemu_dev_properties);
 }
 
 /* -----------------------------------------------------------------------------

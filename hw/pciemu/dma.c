@@ -42,7 +42,7 @@ static inline dma_addr_t pciemu_dma_addr_mask(PCIEMUDevice *dev,
  */
 static inline bool pciemu_dma_inside_device_boundaries(dma_addr_t addr)
 {
-    return (PCIEMU_HW_DMA_AREA_START <= addr &&
+    return (//PCIEMU_HW_DMA_AREA_START <= addr &&
             addr <= PCIEMU_HW_DMA_AREA_START + PCIEMU_HW_DMA_AREA_SIZE);
 }
 
@@ -217,12 +217,6 @@ void pciemu_dma_reset(PCIEMUDevice *dev)
     dma->config.txdesc.dst = 0;
     dma->config.txdesc.len = 0;
     dma->config.cmd = 0;
-
-    int shm_fd = shm_open("gem5_share_memory", O_RDWR, 0666);
-    if (shm_fd == -1) {
-        printf("open gem5 share memory failed.");
-    }
-    dma->buff = mmap(shm_fd, 0x400000000, PROT_READ | PROT_WRITE, MAP_SHARED, shm_fd, 0);
     /* clear the internal buffer */
     //memset(dma->buff, 0, PCIEMU_HW_DMA_AREA_SIZE);
 }
@@ -244,6 +238,22 @@ void pciemu_dma_init(PCIEMUDevice *dev, Error **errp)
 
     /* and set the DMA mask, which does not change */
     dev->dma.config.mask = DMA_BIT_MASK(PCIEMU_HW_DMA_ADDR_CAPABILITY);
+
+    if (dev->has_soc_backend) {
+        if (dev->soc_backend_shm_name) {
+            dev->shm_fd = shm_open(dev->soc_backend_shm_name, O_RDWR, 0666);
+            if (dev->shm_fd != -1) {
+                dev->dma.buff = mmap(0x0, 0x400000000, PROT_READ | PROT_WRITE, MAP_SHARED, dev->shm_fd, 0);
+                if (dev->dma.buff == MAP_FAILED) {
+                    printf("mmap shm:%s failed\n", dev->soc_backend_shm_name);
+                }
+            } else {
+                printf("open shm %s failed.\n", dev->soc_backend_shm_name);
+            }
+        }
+    } else {
+        dev->dma.buff = malloc(0x200000);
+    }
 }
 
 
@@ -260,4 +270,8 @@ void pciemu_dma_fini(PCIEMUDevice *dev)
 {
     pciemu_dma_reset(dev);
     dev->dma.status = DMA_STATUS_OFF;
+    if (dev->has_soc_backend)
+        munmap(dev->dma.buff, 0x400000000);
+    else
+        free(dev->dma.buff);
 }

@@ -56,7 +56,7 @@ static uint64_t pciemu_bar0_read(void *opaque, hwaddr addr, unsigned int size)
     if (!pciemu_bar0_valid_access(addr, size))
         return val;
     switch (addr) {
-    case PCIEMU_HW_BAR0_REG_0:
+    case PCIEMU_HW_BAR0_REG_BAR2_ATU_BASE:
         val = dev->reg[0];
         break;
     case PCIEMU_HW_BAR0_REG_1:
@@ -90,8 +90,9 @@ static void pciemu_bar0_write(void *opaque, hwaddr addr, uint64_t val,
     if (!pciemu_bar0_valid_access(addr, size))
         return;
     switch (addr) {
-    case PCIEMU_HW_BAR0_REG_0:
+    case PCIEMU_HW_BAR0_REG_BAR2_ATU_BASE:
         dev->reg[0] = val;
+        dev->bar2_atu_base = val;
         break;
     case PCIEMU_HW_BAR0_REG_1:
         dev->reg[1] = val;
@@ -167,21 +168,6 @@ void pciemu_bar0_init(PCIEMUDevice *dev, Error **errp)
                           "pciemu-bar0", qemu_target_page_size());
     pci_register_bar(&dev->pci_dev, 0, PCI_BASE_ADDRESS_SPACE_MEMORY,
                      &dev->bar0);
-
-    if (dev->has_soc_backend) {
-        if (dev->qemu_req_fd_name) {
-            dev->qemu_req_fd = open(dev->qemu_req_fd_name, O_RDWR, 0644);
-            if (dev->qemu_req_fd == -1) {
-                printf("open fifo %s failed.\n", dev->qemu_req_fd_name);
-            }
-        }
-        if (dev->qemu_resp_fd_name) {
-            dev->qemu_resp_fd = open(dev->qemu_resp_fd_name, O_RDWR, 0644);
-            if (dev->qemu_req_fd == -1) {
-                printf("open fifo %s failed.\n", dev->qemu_resp_fd_name);
-            }
-        }
-    }
 }
 
 /**
@@ -232,7 +218,7 @@ static uint64_t pciemu_bar2_read(void *opaque, hwaddr addr, unsigned int size)
     if (dev->has_soc_backend) {
         qemuMmioCmd cmd;
         cmd.rw = 0;
-        cmd.addr = addr;
+        cmd.addr = addr + dev->bar2_atu_base;
         cmd.length = size;
         cmd.data = 0;
 
@@ -274,7 +260,7 @@ static void pciemu_bar2_write(void *opaque, hwaddr addr, uint64_t val,
     if (dev->has_soc_backend) {
         qemuMmioCmd cmd;
         cmd.rw = 1;
-        cmd.addr = addr;
+        cmd.addr = addr + dev->bar2_atu_base;
         cmd.length = size;
         cmd.data = val;
 
@@ -323,6 +309,21 @@ void pciemu_bar2_init(PCIEMUDevice *dev, Error **errp)
                           "pciemu-bar2", 0x20000000);
     pci_register_bar(&dev->pci_dev, 2, PCI_BASE_ADDRESS_MEM_TYPE_64 | PCI_BASE_ADDRESS_MEM_PREFETCH,
                      &dev->bar2);
+
+    if (dev->has_soc_backend) {
+        if (dev->qemu_req_fd_name) {
+            dev->qemu_req_fd = open(dev->qemu_req_fd_name, O_RDWR, 0644);
+            if (dev->qemu_req_fd == -1) {
+                printf("open fifo %s failed.\n", dev->qemu_req_fd_name);
+            }
+        }
+        if (dev->qemu_resp_fd_name) {
+            dev->qemu_resp_fd = open(dev->qemu_resp_fd_name, O_RDWR, 0644);
+            if (dev->qemu_req_fd == -1) {
+                printf("open fifo %s failed.\n", dev->qemu_resp_fd_name);
+            }
+        }
+    }
 }
 
 /**

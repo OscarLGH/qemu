@@ -59,6 +59,9 @@ typedef struct PCIEMUDevice {
     int qemu_resp_fd;
     int shm_fd;
 
+    /* ATU reg. */
+    uint64_t bar2_atu_base;
+
     /* Registers in BAR0 */
     uint64_t reg[PCIEMU_HW_BAR0_REG_CNT];
 } PCIEMUDevice;

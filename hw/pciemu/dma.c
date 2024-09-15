@@ -246,9 +246,11 @@ void pciemu_dma_init(PCIEMUDevice *dev, Error **errp)
                 dev->dma.buff = mmap(0x0, 0x400000000, PROT_READ | PROT_WRITE, MAP_SHARED, dev->shm_fd, 0);
                 if (dev->dma.buff == MAP_FAILED) {
                     printf("mmap shm:%s failed\n", dev->soc_backend_shm_name);
+                    dev->dma.buff = malloc(0x200000);
                 }
             } else {
                 printf("open shm %s failed.\n", dev->soc_backend_shm_name);
+                dev->dma.buff = malloc(0x200000);
             }
         }
     } else {

@@ -27,7 +27,7 @@
  */
 static inline void pciemu_irq_init_msi(PCIEMUDevice *dev, Error **errp)
 {
-    if (msi_init(&dev->pci_dev, 0, PCIEMU_HW_IRQ_CNT, true, false, errp)) {
+    if (msi_init(&dev->pci_dev, 0x50, PCIEMU_HW_IRQ_CNT, false, false, errp)) {
         qemu_log_mask(LOG_GUEST_ERROR, "MSI Init Error\n");
         return;
     }

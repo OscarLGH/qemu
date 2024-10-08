@@ -362,11 +362,11 @@ const MemoryRegionOps pciemu_bar0_ops = {
     .write = pciemu_bar0_write,
     .endianness = DEVICE_NATIVE_ENDIAN,
     .valid = {
-	.min_access_size = 4,
+	.min_access_size = 1,
 	.max_access_size = 8,
     },
     .impl = {
-        .min_access_size = 4,
+        .min_access_size = 1,
         .max_access_size = 8,
     },
 };

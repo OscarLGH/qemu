@@ -70,3 +70,4 @@ subdir('tricore')
 subdir('xtensa')
 
 subdir('pciemu')
+subdir('dw_edma')

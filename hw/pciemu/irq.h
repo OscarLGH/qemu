@@ -12,7 +12,7 @@
 #include "qemu/osdep.h"
 #include "hw/pci/pci.h"
 
-#define PCIEMU_IRQ_MAX_VECTORS 32
+#define PCIEMU_IRQ_MAX_VECTORS 64
 
 /* forward declaration (defined in pciemu.h) to avoid circular reference */
 typedef struct PCIEMUDevice PCIEMUDevice;

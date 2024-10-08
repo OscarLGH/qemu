@@ -1,0 +1,4 @@
+config DW_EDMA
+    bool
+    default y if TEST_DEVICES
+    depends on PCI_EXPRESS

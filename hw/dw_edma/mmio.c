@@ -104,13 +104,17 @@ static void dw_edma_bar0_write(void *opaque, hwaddr addr, uint64_t val,
 
         default:
             if (addr - DW_REG_BASE_OFFSET > DW_REG_DMA_CTX_BASE) {
-                int chan = DW_REG_GET_DMA_CTX_CHANNEL(addr - DW_REG_BASE_OFFSET);
-                int rw = DW_REG_GET_DMA_CTX_RW(addr - DW_REG_BASE_OFFSET);
+                int chan = DW_REG_GET_DMA_CTX_CHANNEL(addr);
+                int rw = DW_REG_GET_DMA_CTX_RW(addr);
 
-                //DMAEngine *dma = rw ? &dev->wr_dma_chs[chan] : &dev->rd_dma_chs[chan];
+                DMAEngine *dma = rw ? &dev->wr_dma_chs[chan] : &dev->rd_dma_chs[chan];
 
                 switch((addr - DW_REG_BASE_OFFSET - DW_REG_DMA_CTX_BASE) % 0x100) {
                     case DW_REG_DMA_CTX_CTRL_REG1:
+                        if (val & (1 << 8))
+                            dma->list_dma = true;
+                        else
+                            dma->list_dma = false;
                         break;
                     case DW_REG_DMA_CTX_CTRL_REG2:
                         break;

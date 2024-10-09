@@ -59,41 +59,48 @@ static void dw_edma_dma_execute(DW_EDMADevice *dev, int chan, bool rw)
 {
     int err = 0;
     DMAEngine *dma = rw ? &dev->wr_dma_chs[chan] : &dev->rd_dma_chs[chan];
-
+    qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma execute,chan = %d rw = %d\n", chan, rw);
     if (!dma->list_dma) {
+        qemu_log_mask(LOG_GUEST_ERROR, "non list dma:\n");
         if (rw) {
-            err = pci_dma_write(&dev->pci_dev, dma->txdesc.dar, dma->buff + dma->txdesc.sar,
+            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write to device: sar = %lx dar = %lx len = %x\n \n", dma->txdesc.sar, dma->txdesc.dar, dma->txdesc.size);
+            err = pci_dma_read(&dev->pci_dev, dma->txdesc.sar, dev->device_buffer + dma->txdesc.dar,
                                     dma->txdesc.size);
             if (err) {
                 qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_write err=%d\n", err);
             }
         } else {
-            err = pci_dma_read(&dev->pci_dev, dma->txdesc.sar, dma->buff + dma->txdesc.dar,
+            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma read from device: sar = %lx dar = %lx len = %x\n \n", dma->txdesc.sar, dma->txdesc.dar, dma->txdesc.size);
+            err = pci_dma_write(&dev->pci_dev, dma->txdesc.dar, dev->device_buffer + dma->txdesc.sar,
                                     dma->txdesc.size);
             if (err) {
                 qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
             }
         }
     } else {
+        qemu_log_mask(LOG_GUEST_ERROR, "list dma:\n");
         dma_addr_t lintlist_addr = dma->linklist_addr;
         uint64_t offset = 0;
         while(1) {
             DMATransferDesc linklist_desc;
+            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma descriptor fetch addr:%lx \n", lintlist_addr + offset);
             err = pci_dma_read(&dev->pci_dev, lintlist_addr + offset, &linklist_desc,
                                     sizeof(linklist_desc));
             if (err) {
                 qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
             }
-
+            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma descriptor: sar:%lx dar:%lx size:%x\n", linklist_desc.sar, linklist_desc.dar, linklist_desc.size);
             // perform dma opeartions.
             if (rw) {
-                err = pci_dma_write(&dev->pci_dev, linklist_desc.dar, dma->buff + linklist_desc.sar,
+                qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc.dar, linklist_desc.sar, linklist_desc.size);
+                err = pci_dma_read(&dev->pci_dev, linklist_desc.sar, dev->device_buffer + linklist_desc.dar,
                                         linklist_desc.size);
                 if (err) {
                     qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_write err=%d\n", err);
                 }
             } else {
-                err = pci_dma_read(&dev->pci_dev,linklist_desc.sar, dma->buff + linklist_desc.dar,
+                qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc.dar, linklist_desc.sar, linklist_desc.size);
+                err = pci_dma_write(&dev->pci_dev,linklist_desc.dar, dev->device_buffer + linklist_desc.sar,
                                         linklist_desc.size);
                 if (err) {
                     qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);

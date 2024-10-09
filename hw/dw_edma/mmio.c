@@ -80,6 +80,8 @@ static void dw_edma_bar0_write(void *opaque, hwaddr addr, uint64_t val,
     DW_EDMADevice *dev = opaque;
     if (!dw_edma_bar0_valid_access(addr, size))
         return;
+
+    qemu_log_mask(LOG_GUEST_ERROR, "qemu mmio: addr = %lx val = %lx\n", addr, val);
     int i;
     switch (addr - DW_REG_BASE_OFFSET) {
         case DW_REG_WR_ENGINE_EN:
@@ -104,9 +106,9 @@ static void dw_edma_bar0_write(void *opaque, hwaddr addr, uint64_t val,
 
         default:
             if (addr - DW_REG_BASE_OFFSET > DW_REG_DMA_CTX_BASE) {
-                int chan = DW_REG_GET_DMA_CTX_CHANNEL(addr);
-                int rw = DW_REG_GET_DMA_CTX_RW(addr);
-
+                int chan = DW_REG_GET_DMA_CTX_CHANNEL(addr - DW_REG_BASE_OFFSET);
+                int rw = !DW_REG_GET_DMA_CTX_RW(addr - DW_REG_BASE_OFFSET);
+                qemu_log_mask(LOG_GUEST_ERROR, "qemu mmio: chan = %d rw = %d\n", chan ,rw);
                 DMAEngine *dma = rw ? &dev->wr_dma_chs[chan] : &dev->rd_dma_chs[chan];
 
                 switch((addr - DW_REG_BASE_OFFSET - DW_REG_DMA_CTX_BASE) % 0x100) {
@@ -178,7 +180,7 @@ void dw_edma_bar0_init(DW_EDMADevice *dev, Error **errp)
     /* BAR 0 will have memory region described in bar0 (dw_edma_bar0_ops) */
     /* Keeping the BAR size as the page size of the guest */
     memory_region_init_io(&dev->bar0, OBJECT(dev), &dw_edma_bar0_ops, dev,
-                          "dw_edma-bar0", qemu_target_page_size());
+                          "dw_edma-bar0", DW_EDMA_HW_BAR0_END);
     pci_register_bar(&dev->pci_dev, 0, PCI_BASE_ADDRESS_SPACE_MEMORY,
                      &dev->bar0);
 }
@@ -237,11 +239,11 @@ static uint64_t dw_edma_bar2_read(void *opaque, hwaddr addr, unsigned int size)
 
         int size_fifo = write(dev->qemu_req_fd, (void *)&cmd, sizeof(cmd));
         if (size_fifo != sizeof(cmd))
-            printf("bar2 read:write req size:%d\n", size_fifo);
+            qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
         size_fifo = read(dev->qemu_resp_fd, (void *)&cmd, sizeof(cmd));
         if (size_fifo != sizeof(cmd))
-            printf("bar2 read:write req size:%d\n", size_fifo);
+            qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
         val = cmd.data;
     } else {
@@ -279,7 +281,7 @@ static void dw_edma_bar2_write(void *opaque, hwaddr addr, uint64_t val,
 
         int size_fifo = write(dev->qemu_req_fd, (void *)&cmd, sizeof(cmd));
         if (size_fifo != sizeof(cmd))
-            printf("bar2 read:write req size:%d\n", size_fifo);
+            qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
     } else {
         //printf("bar2 write:addr = %lx size = %d!\n", addr, size);

@@ -121,7 +121,7 @@ static void dw_edma_dma_execute(DW_EDMADevice *dev, int chan, bool rw)
             offset += sizeof(linklist_desc);
         }
     }
-    dw_edma_irq_raise(dev, DW_EDMA_HW_IRQ_DMA_ENDED_VECTOR);
+    dw_edma_irq_raise(dev, chan * 2 + (!rw));
 }
 
 /* -----------------------------------------------------------------------------

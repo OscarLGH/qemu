@@ -57,7 +57,7 @@ static uint64_t dw_edma_bar0_read(void *opaque, hwaddr addr, unsigned int size)
         return val;
 
     int chan = DW_HDMA_REG_GET_DMA_CTX_CHANNEL(addr);
-    printf("chan = %d\n", chan);
+    qemu_log_mask(LOG_GUEST_ERROR, "chan = %d\n", chan);
     switch (addr % 0x200) {
         case DW_HDMA_REG_STATUS_WR:
             break;
@@ -91,85 +91,88 @@ static void dw_edma_bar0_write(void *opaque, hwaddr addr, uint64_t val,
 
     qemu_log_mask(LOG_GUEST_ERROR, "qemu mmio: addr = %lx val = %lx\n", addr, val);
     DMAEngine *dma;
-    int chan = DW_HDMA_REG_GET_DMA_CTX_CHANNEL(addr);
-    switch (addr % 0x200) {
-        case DW_HDMA_REG_DMA_CTX_EN_WR:
-            dma = &dev->wr_dma_chs[chan];
-            dma->ch_en = val;
-            break;
-        case DW_HDMA_REG_DMA_CTX_EN_RD:
-            dma = &dev->rd_dma_chs[chan];
-            dma->ch_en = val;
-            break;
-        case DW_HDMA_REG_DMA_CTX_DOORBELL_WR:
-            dw_edma_dma_doorbell_ring(dev, chan, 1);
-            break;
-        case DW_HDMA_REG_DMA_CTX_DOORBELL_RD:
-            dw_edma_dma_doorbell_ring(dev, chan, 0);
-            break;
-        case DW_HDMA_REG_DMA_CTX_LLP_LO_WR:
-            dw_edma_dma_config_linklist_lo(dev, val, chan, 1);
-            break;
-        case DW_HDMA_REG_DMA_CTX_LLP_HI_WR:
-            dw_edma_dma_config_linklist_hi(dev, val, chan, 1);
-            break;
-        case DW_HDMA_REG_DMA_CTX_LLP_LO_RD:
-            dw_edma_dma_config_linklist_lo(dev, val, chan, 0);
-            break;
-        case DW_HDMA_REG_DMA_CTX_LLP_HI_RD:
-            dw_edma_dma_config_linklist_hi(dev, val, chan, 0);
-            break;
+    
+    if (addr < 0x1000) {
+        int chan = DW_HDMA_REG_GET_DMA_CTX_CHANNEL(addr);
+        switch (addr % 0x200) {
+            case DW_HDMA_REG_DMA_CTX_EN_WR:
+                dma = &dev->wr_dma_chs[chan];
+                dma->ch_en = val;
+                break;
+            case DW_HDMA_REG_DMA_CTX_EN_RD:
+                dma = &dev->rd_dma_chs[chan];
+                dma->ch_en = val;
+                break;
+            case DW_HDMA_REG_DMA_CTX_DOORBELL_WR:
+                dw_edma_dma_doorbell_ring(dev, chan, 1);
+                break;
+            case DW_HDMA_REG_DMA_CTX_DOORBELL_RD:
+                dw_edma_dma_doorbell_ring(dev, chan, 0);
+                break;
+            case DW_HDMA_REG_DMA_CTX_LLP_LO_WR:
+                dw_edma_dma_config_linklist_lo(dev, val, chan, 1);
+                break;
+            case DW_HDMA_REG_DMA_CTX_LLP_HI_WR:
+                dw_edma_dma_config_linklist_hi(dev, val, chan, 1);
+                break;
+            case DW_HDMA_REG_DMA_CTX_LLP_LO_RD:
+                dw_edma_dma_config_linklist_lo(dev, val, chan, 0);
+                break;
+            case DW_HDMA_REG_DMA_CTX_LLP_HI_RD:
+                dw_edma_dma_config_linklist_hi(dev, val, chan, 0);
+                break;
 
-        case DW_HDMA_REG_DMA_CTX_TRANS_SIZE_WR:
-            dw_edma_dma_config_txdesc_len(dev, val, chan, 1);
-            break;
-        case DW_HDMA_REG_DMA_CTX_TRANS_SIZE_RD:
-            dw_edma_dma_config_txdesc_len(dev, val, chan, 0);
-            break;
-        case DW_HDMA_REG_DMA_CTX_SAR_LO_WR:
-            dw_edma_dma_config_txdesc_src_lo(dev, val, chan, 1);
-            break;
-        case DW_HDMA_REG_DMA_CTX_SAR_HI_WR:
-            dw_edma_dma_config_txdesc_src_hi(dev, val, chan, 1);
-            break;
-        case DW_HDMA_REG_DMA_CTX_DAR_LO_WR:
-            dw_edma_dma_config_txdesc_dst_lo(dev, val, chan, 1);
-            break;
-        case DW_HDMA_REG_DMA_CTX_DAR_HI_WR:
-            dw_edma_dma_config_txdesc_dst_hi(dev, val, chan, 1);
-            break;
-        case DW_HDMA_REG_DMA_CTX_SAR_LO_RD:
-            dw_edma_dma_config_txdesc_src_lo(dev, val, chan, 0);
-            break;
-        case DW_HDMA_REG_DMA_CTX_SAR_HI_RD:
-            dw_edma_dma_config_txdesc_src_hi(dev, val, chan, 0);
-            break;
-        case DW_HDMA_REG_DMA_CTX_DAR_LO_RD:
-            dw_edma_dma_config_txdesc_dst_lo(dev, val, chan, 0);
-            break;
-        case DW_HDMA_REG_DMA_CTX_DAR_HI_RD:
-            dw_edma_dma_config_txdesc_dst_hi(dev, val, chan, 0);
-            break;
-        case DW_HDMA_REG_DMA_CTX_CTRL1_WR:
-            if (val & HDMA_V0_LINKLIST_EN) {
-                dma = &dev->wr_dma_chs[chan];
-                dma->list_dma = true;
-            } else {
-                dma = &dev->wr_dma_chs[chan];
-                dma->list_dma = false;
-            }
-            break;
-        case DW_HDMA_REG_DMA_CTX_CTRL1_RD:
-            if (val & HDMA_V0_LINKLIST_EN) {
-                dma = &dev->rd_dma_chs[chan];
-                dma->list_dma = true;
-            } else {
-                dma = &dev->rd_dma_chs[chan];
-                dma->list_dma = false;
-            }
-            break;
-        default:
-            break;
+            case DW_HDMA_REG_DMA_CTX_TRANS_SIZE_WR:
+                dw_edma_dma_config_txdesc_len(dev, val, chan, 1);
+                break;
+            case DW_HDMA_REG_DMA_CTX_TRANS_SIZE_RD:
+                dw_edma_dma_config_txdesc_len(dev, val, chan, 0);
+                break;
+            case DW_HDMA_REG_DMA_CTX_SAR_LO_WR:
+                dw_edma_dma_config_txdesc_src_lo(dev, val, chan, 1);
+                break;
+            case DW_HDMA_REG_DMA_CTX_SAR_HI_WR:
+                dw_edma_dma_config_txdesc_src_hi(dev, val, chan, 1);
+                break;
+            case DW_HDMA_REG_DMA_CTX_DAR_LO_WR:
+                dw_edma_dma_config_txdesc_dst_lo(dev, val, chan, 1);
+                break;
+            case DW_HDMA_REG_DMA_CTX_DAR_HI_WR:
+                dw_edma_dma_config_txdesc_dst_hi(dev, val, chan, 1);
+                break;
+            case DW_HDMA_REG_DMA_CTX_SAR_LO_RD:
+                dw_edma_dma_config_txdesc_src_lo(dev, val, chan, 0);
+                break;
+            case DW_HDMA_REG_DMA_CTX_SAR_HI_RD:
+                dw_edma_dma_config_txdesc_src_hi(dev, val, chan, 0);
+                break;
+            case DW_HDMA_REG_DMA_CTX_DAR_LO_RD:
+                dw_edma_dma_config_txdesc_dst_lo(dev, val, chan, 0);
+                break;
+            case DW_HDMA_REG_DMA_CTX_DAR_HI_RD:
+                dw_edma_dma_config_txdesc_dst_hi(dev, val, chan, 0);
+                break;
+            case DW_HDMA_REG_DMA_CTX_CTRL1_WR:
+                if (val & HDMA_V0_LINKLIST_EN) {
+                    dma = &dev->wr_dma_chs[chan];
+                    dma->list_dma = true;
+                } else {
+                    dma = &dev->wr_dma_chs[chan];
+                    dma->list_dma = false;
+                }
+                break;
+            case DW_HDMA_REG_DMA_CTX_CTRL1_RD:
+                if (val & HDMA_V0_LINKLIST_EN) {
+                    dma = &dev->rd_dma_chs[chan];
+                    dma->list_dma = true;
+                } else {
+                    dma = &dev->rd_dma_chs[chan];
+                    dma->list_dma = false;
+                }
+                break;
+            default:
+                break;
+        }
     }
 }
 

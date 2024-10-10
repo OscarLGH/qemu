@@ -60,10 +60,10 @@ static void dw_edma_reset(DW_EDMADevice *dev)
 static void dw_edma_device_init(PCIDevice *pci_dev, Error **errp)
 {
     DW_EDMADevice *dev = DW_EDMA_DEVICE(pci_dev);
-    dw_edma_irq_init(dev, errp);
-    dw_edma_dma_init(dev, errp);
     dw_edma_bar0_init(dev, errp);
     dw_edma_bar2_init(dev, errp);
+    dw_edma_irq_init(dev, errp);
+    dw_edma_dma_init(dev, errp);
 
     return;
 

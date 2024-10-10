@@ -171,7 +171,7 @@
 
 /* MMIO BAR0 Boundaries */
 #define DW_EDMA_HW_BAR0_START DW_EDMA_HW_BAR0_REG_0
-#define DW_EDMA_HW_BAR0_END 0x4000
+#define DW_EDMA_HW_BAR0_END 0x8000
 
 /* BAR2 Boundaries*/
 #define DW_EDMA_HW_BAR2_END 0x200000000

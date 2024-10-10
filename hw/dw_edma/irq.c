@@ -8,7 +8,7 @@
 
 #include "qemu/osdep.h"
 #include "qemu/log.h"
-#include "hw/pci/msi.h"
+#include "hw/pci/msix.h"
 #include "dw_edma.h"
 #include "irq.h"
 
@@ -18,18 +18,22 @@
  */
 
 /**
- * dw_edma_irq_init_msi: IRQ initialization in MSI mode
+ * dw_edma_irq_init_msix: IRQ initialization in MSI mode
  *
  * Initialize the prefered MSI mode if the host is able to handle MSI.
  *
  * @dev: Instance of DW_EDMADevice object being initialized
  * @errp: pointer to indicate errors
  */
-static inline void dw_edma_irq_init_msi(DW_EDMADevice *dev, Error **errp)
+static inline void dw_edma_irq_init_msix(DW_EDMADevice *dev, Error **errp)
 {
-    if (msi_init(&dev->pci_dev, 0x50, DW_EDMA_HW_IRQ_CNT, false, false, errp)) {
-        qemu_log_mask(LOG_GUEST_ERROR, "MSI Init Error\n");
+    if(msix_init(&dev->pci_dev, 64, &dev->bar0, 0, 0x2000, &dev->bar0, 0, 0x3000, 0x80, errp)) {
+        qemu_log_mask(LOG_GUEST_ERROR, "MSIX Init Error\n");
         return;
+    }
+
+    for (int i = 0; i < 64; i++) {
+        msix_vector_use(&dev->pci_dev, i);
     }
 }
 
@@ -69,19 +73,19 @@ static inline void dw_edma_irq_raise_intx(DW_EDMADevice *dev)
 }
 
 /**
- * dw_edma_irq_raise_msi: Raise the IRQ if MSI is enabled
+ * dw_edma_irq_raise_msix: Raise the IRQ if MSI is enabled
  *
  * @dev: Instance of DW_EDMADevice object
  * @vector: the IRQ vector being raised
  */
-static inline void dw_edma_irq_raise_msi(DW_EDMADevice *dev, unsigned int vector)
+static inline void dw_edma_irq_raise_msix(DW_EDMADevice *dev, unsigned int vector)
 {
     if (vector >= DW_EDMA_IRQ_MAX_VECTORS)
         return;
-    MSIVector *msi_vector = &dev->irq.status.msi.msi_vectors[vector];
+    //MSIVector *msi_vector = &dev->irq.status.msi.msi_vectors[vector];
 
-    msi_vector->raised = true;
-    msi_notify(&dev->pci_dev, vector);
+    //msi_vector->raised = true;
+    msix_notify(&dev->pci_dev, vector);
 }
 
 /**
@@ -96,18 +100,18 @@ static inline void dw_edma_irq_lower_intx(DW_EDMADevice *dev)
 }
 
 /**
- * dw_edma_irq_lower_msi: Lower the IRQ if MSI is enabled
+ * dw_edma_irq_lower_msix: Lower the IRQ if MSI is enabled
  *
  * @dev: Instance of DW_EDMADevice object
  * @vector: the IRQ vector being lowered
  */
-static inline void dw_edma_irq_lower_msi(DW_EDMADevice *dev, unsigned int vector)
+static inline void dw_edma_irq_lower_msix(DW_EDMADevice *dev, unsigned int vector)
 {
     if (vector >= DW_EDMA_IRQ_MAX_VECTORS)
         return;
     MSIVector *msi_vector = &dev->irq.status.msi.msi_vectors[vector];
-    if (!msi_vector->raised)
-        return;
+    //if (!msi_vector->raised)
+    //    return;
     msi_vector->raised = false;
 }
 
@@ -127,12 +131,12 @@ static inline void dw_edma_irq_lower_msi(DW_EDMADevice *dev, unsigned int vector
 void dw_edma_irq_raise(DW_EDMADevice *dev, unsigned int vector)
 {
     /* If no MSI available on host, we should fallback to pin IRQ assertion */
-    if (!msi_enabled(&dev->pci_dev)) {
+    if (!msix_enabled(&dev->pci_dev)) {
         dw_edma_irq_raise_intx(dev);
         return;
     }
     /* MSI is available */
-    dw_edma_irq_raise_msi(dev, vector);
+    dw_edma_irq_raise_msix(dev, vector);
 }
 
 /**
@@ -146,12 +150,12 @@ void dw_edma_irq_raise(DW_EDMADevice *dev, unsigned int vector)
 void dw_edma_irq_lower(DW_EDMADevice *dev, unsigned int vector)
 {
     /* If no MSI available on host, we should fallback to pin IRQ assertion */
-    if (!msi_enabled(&dev->pci_dev)) {
+    if (!msix_enabled(&dev->pci_dev)) {
         dw_edma_irq_lower_intx(dev);
         return;
     }
     /* MSI is available */
-    dw_edma_irq_lower_msi(dev, vector);
+    dw_edma_irq_lower_msix(dev, vector);
 }
 
 /**
@@ -182,7 +186,7 @@ void dw_edma_irq_init(DW_EDMADevice *dev, Error **errp)
     /* configure line based interrupt if fallback is needed */
     dw_edma_irq_init_intx(dev, errp);
     /* try to confingure MSI based interrupt (preferred) */
-    dw_edma_irq_init_msi(dev, errp);
+    dw_edma_irq_init_msix(dev, errp);
 }
 
 /**
@@ -197,5 +201,5 @@ void dw_edma_irq_init(DW_EDMADevice *dev, Error **errp)
 void dw_edma_irq_fini(DW_EDMADevice *dev)
 {
     dw_edma_irq_reset(dev);
-    msi_uninit(&dev->pci_dev);
+    msix_uninit(&dev->pci_dev, &dev->bar0, &dev->bar0);
 }

@@ -157,6 +157,15 @@ void dw_edma_dma_config_txdesc_src_hi(DW_EDMADevice *dev, dma_addr_t src, int ch
     }
 }
 
+void dw_edma_dma_config_txdesc_src(DW_EDMADevice *dev, dma_addr_t src, int chan, bool rw)
+{
+    DMAEngine *dma = rw ? &dev->wr_dma_chs[chan] : &dev->rd_dma_chs[chan];
+    DMAStatus status = qatomic_read(&dma->status);
+    if (status == DMA_STATUS_IDLE) {
+        dma->txdesc.sar = src;
+    }
+}
+
 /**
  * dw_edma_dma_config_txdesc_dst: Configure the destination register
  *
@@ -185,6 +194,15 @@ void dw_edma_dma_config_txdesc_dst_hi(DW_EDMADevice *dev, dma_addr_t dst, int ch
     }
 }
 
+void dw_edma_dma_config_txdesc_dst(DW_EDMADevice *dev, dma_addr_t dst, int chan, bool rw)
+{
+    DMAEngine *dma = rw ? &dev->wr_dma_chs[chan] : &dev->rd_dma_chs[chan];
+    DMAStatus status = qatomic_read(&dma->status);
+    if (status == DMA_STATUS_IDLE) {
+        dma->txdesc.dar = dst;
+    }
+}
+
 void dw_edma_dma_config_linklist_lo(DW_EDMADevice *dev, dma_addr_t addr, int chan, bool rw)
 {
     DMAEngine *dma = rw ? &dev->wr_dma_chs[chan] : &dev->rd_dma_chs[chan];
@@ -200,6 +218,15 @@ void dw_edma_dma_config_linklist_hi(DW_EDMADevice *dev, dma_addr_t addr, int cha
     if (status == DMA_STATUS_IDLE) {
         dma->linklist_addr &= 0xffffffff;
         dma->linklist_addr |= (addr << 32);
+    }
+}
+
+void dw_edma_dma_config_linklist(DW_EDMADevice *dev, dma_addr_t addr, int chan, bool rw)
+{
+    DMAEngine *dma = rw ? &dev->wr_dma_chs[chan] : &dev->rd_dma_chs[chan];
+    DMAStatus status = qatomic_read(&dma->status);
+    if (status == DMA_STATUS_IDLE) {
+        dma->linklist_addr = addr;
     }
 }
 

@@ -64,12 +64,15 @@ typedef struct DMAEngine {
 
 void dw_edma_dma_config_txdesc_src_lo(DW_EDMADevice *dev, dma_addr_t src, int chan, bool rw);
 void dw_edma_dma_config_txdesc_src_hi(DW_EDMADevice *dev, dma_addr_t src, int chan, bool rw);
+void dw_edma_dma_config_txdesc_src(DW_EDMADevice *dev, dma_addr_t src, int chan, bool rw);
 
 void dw_edma_dma_config_txdesc_dst_lo(DW_EDMADevice *dev, dma_addr_t dst, int chan, bool rw);
 void dw_edma_dma_config_txdesc_dst_hi(DW_EDMADevice *dev, dma_addr_t dst, int chan, bool rw);
+void dw_edma_dma_config_txdesc_dst(DW_EDMADevice *dev, dma_addr_t dst, int chan, bool rw);
 
 void dw_edma_dma_config_linklist_lo(DW_EDMADevice *dev, dma_addr_t dst, int chan, bool rw);
 void dw_edma_dma_config_linklist_hi(DW_EDMADevice *dev, dma_addr_t dst, int chan, bool rw);
+void dw_edma_dma_config_linklist(DW_EDMADevice *dev, dma_addr_t dst, int chan, bool rw);
 
 void dw_edma_dma_config_txdesc_len(DW_EDMADevice *dev, dma_size_t size, int chan, bool rw);
 

@@ -134,6 +134,7 @@ static Property dw_edma_dev_properties[] = {
                      true),
     DEFINE_PROP_STRING("qemu_req_fd_name", DW_EDMADevice, qemu_req_fd_name),
     DEFINE_PROP_STRING("qemu_resp_fd_name", DW_EDMADevice, qemu_resp_fd_name),
+    DEFINE_PROP_STRING("qemu_irq_fd_name", DW_EDMADevice, qemu_irq_fd_name),
     DEFINE_PROP_STRING("soc_backend_shm_name", DW_EDMADevice, soc_backend_shm_name),
     DEFINE_PROP_END_OF_LIST(),
 };

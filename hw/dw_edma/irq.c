@@ -12,6 +12,13 @@
 #include "dw_edma.h"
 #include "irq.h"
 
+#include "qemu/osdep.h"
+#include "qemu/thread.h"
+#include "qemu/main-loop.h"
+#include "qapi/error.h"
+#include <fcntl.h>
+#include <unistd.h>
+
 /* -----------------------------------------------------------------------------
  *  Private
  * -----------------------------------------------------------------------------
@@ -171,6 +178,39 @@ void dw_edma_irq_reset(DW_EDMADevice *dev)
         dw_edma_irq_lower(dev, i);
 }
 
+
+static void pipe_read_event(void *opaque)
+{
+    DW_EDMADevice *dev = opaque;
+    int fd = dev->irq_fd;
+    char buf[1024];
+    ssize_t n = read(fd, buf, sizeof(buf));
+
+    if (n > 0) {
+        buf[n] = '\0';
+        dw_edma_irq_raise((DW_EDMADevice *)opaque, buf[0] - '0');
+    } else if (n == 0) {
+        qemu_set_fd_handler(fd, NULL, NULL, NULL);
+        close(fd);
+    } else if (errno != EAGAIN && errno != EWOULDBLOCK) {
+        perror("read");
+        qemu_set_fd_handler(fd, NULL, NULL, NULL);
+        close(fd);
+    }
+}
+
+void start_async_irq_listener(DW_EDMADevice *dev)
+{
+    dev->irq_fd = open(dev->qemu_irq_fd_name, O_RDWR, 0644);
+    if (dev->irq_fd < 0) {
+        fprintf(stderr, "Failed to open pipe: %s\n", dev->qemu_irq_fd_name);
+        return;
+    }
+
+    //AioContext *aio_context = qemu_get_aio_context();
+    qemu_set_fd_handler(dev->irq_fd, pipe_read_event, NULL, (void *)dev);
+}
+
 /**
  * dw_edma_irq_init: IRQ initialization
  *
@@ -187,6 +227,8 @@ void dw_edma_irq_init(DW_EDMADevice *dev, Error **errp)
     dw_edma_irq_init_intx(dev, errp);
     /* try to confingure MSI based interrupt (preferred) */
     dw_edma_irq_init_msix(dev, errp);
+
+    start_async_irq_listener(dev);
 }
 
 /**

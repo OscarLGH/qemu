@@ -57,10 +57,12 @@ typedef struct DW_EDMADevice {
     bool has_soc_backend;
     char *qemu_req_fd_name;
     char *qemu_resp_fd_name;
+    char *qemu_irq_fd_name;
     char *soc_backend_shm_name;
     int qemu_req_fd;
     int qemu_resp_fd;
     int shm_fd;
+    int irq_fd;
 
     /* ATU reg. */
     uint64_t bar2_atu_base;

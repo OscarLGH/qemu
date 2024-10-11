@@ -54,4 +54,6 @@ void dw_edma_irq_init(DW_EDMADevice *dev, Error **errp);
 
 void dw_edma_irq_fini(DW_EDMADevice *dev);
 
+void start_async_irq_listener(DW_EDMADevice *dev);
+
 #endif /* DW_EDMA_IRQ_H */

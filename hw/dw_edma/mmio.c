@@ -278,7 +278,8 @@ static uint64_t dw_edma_bar2_read(void *opaque, hwaddr addr, unsigned int size)
         val = cmd.data;
     } else {
         //printf("bar2 read:addr = %lx size = %d!\n", addr, size);
-        val = 0xdeadbeef;
+        uint64_t *dptr = (uint64_t *)dev->device_buffer;
+        val = dptr[addr / 8];
     }
 
     return val;
@@ -351,7 +352,7 @@ void dw_edma_bar2_init(DW_EDMADevice *dev, Error **errp)
     /* BAR 1 will have memory region described in bar2 (dw_edma_bar2_ops) */
     /* Keeping the BAR size as the page size of the guest */
     memory_region_init_io(&dev->bar2, OBJECT(dev), &dw_edma_bar2_ops, dev,
-                          "dw_edma-bar2", 0x20000000);
+                          "dw_edma-bar2", 0x400000000);
     pci_register_bar(&dev->pci_dev, 2, PCI_BASE_ADDRESS_MEM_TYPE_64 | PCI_BASE_ADDRESS_MEM_PREFETCH,
                      &dev->bar2);
 

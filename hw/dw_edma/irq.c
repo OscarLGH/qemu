@@ -187,8 +187,8 @@ static void pipe_read_event(void *opaque)
     ssize_t n = read(fd, buf, sizeof(buf));
 
     if (n > 0) {
-        buf[n] = '\0';
-        dw_edma_irq_raise((DW_EDMADevice *)opaque, buf[0] - '0');
+        dw_edma_irq_raise((DW_EDMADevice *)opaque, buf[0]);
+        //printf("trigger interrupt:%x\n", buf[0]);
     } else if (n == 0) {
         qemu_set_fd_handler(fd, NULL, NULL, NULL);
         close(fd);

@@ -92,7 +92,8 @@ static void dw_edma_bar0_write(void *opaque, hwaddr addr, uint64_t val,
     qemu_log_mask(LOG_GUEST_ERROR, "qemu mmio: addr = %lx val = %lx\n", addr, val);
     DMAEngine *dma;
     
-    if (addr < 0x1000) {
+    if (addr < 0x3000) {
+        addr -= 0x1000; //dw hdma default reg addr relative to bar0:0x1000
         int chan = DW_HDMA_REG_GET_DMA_CTX_CHANNEL(addr);
         switch (addr % 0x200) {
             case DW_HDMA_REG_DMA_CTX_EN_WR:
@@ -277,9 +278,29 @@ static uint64_t dw_edma_bar2_read(void *opaque, hwaddr addr, unsigned int size)
 
         val = cmd.data;
     } else {
-        //printf("bar2 read:addr = %lx size = %d!\n", addr, size);
-        uint64_t *dptr = (uint64_t *)dev->device_buffer;
-        val = dptr[addr / 8];
+        qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:addr = %lx size = %d!\n", addr, size);
+        uint64_t *dptr_64 = (uint64_t *)dev->device_buffer;
+        uint32_t *dptr_32 = (uint32_t *)dev->device_buffer;
+        uint16_t *dptr_16 = (uint16_t *)dev->device_buffer;
+        uint8_t *dptr_8 = (uint8_t *)dev->device_buffer;
+        uint64_t offset = addr / size;
+        switch(size) {
+            case 1:
+                val = dptr_8[offset];
+                break;
+            case 2:
+                val = dptr_16[offset];
+                break;
+            case 4:
+                val = dptr_32[offset];
+                break;
+            case 8:
+                val = dptr_64[offset];
+                break;
+            default:
+                qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:unsupported size:%d\n", size);
+                break;
+        }
     }
 
     return val;
@@ -315,7 +336,29 @@ static void dw_edma_bar2_write(void *opaque, hwaddr addr, uint64_t val,
             qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
     } else {
-        //printf("bar2 write:addr = %lx size = %d!\n", addr, size);
+        qemu_log_mask(LOG_GUEST_ERROR, "bar2 write:addr = %lx size = %d!\n", addr, size);
+        uint64_t *dptr_64 = (uint64_t *)dev->device_buffer;
+        uint32_t *dptr_32 = (uint32_t *)dev->device_buffer;
+        uint16_t *dptr_16 = (uint16_t *)dev->device_buffer;
+        uint8_t *dptr_8 = (uint8_t *)dev->device_buffer;
+        uint64_t offset = addr / size;
+        switch(size) {
+            case 1:
+                dptr_8[offset] = val;
+                break;
+            case 2:
+                dptr_16[offset] = val;
+                break;
+            case 4:
+                dptr_32[offset] = val;
+                break;
+            case 8:
+                dptr_64[offset] = val;
+                break;
+            default:
+                qemu_log_mask(LOG_GUEST_ERROR, "bar2 write:unsupported size:%d\n", size);
+                break;
+        }
     }
 }
 

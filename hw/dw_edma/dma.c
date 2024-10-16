@@ -82,43 +82,47 @@ static void dw_edma_dma_execute(DW_EDMADevice *dev, int chan, bool rw)
         dma_addr_t lintlist_addr = dma->linklist_addr;
         uint64_t offset = 0;
         while(1) {
-            DMATransferDesc linklist_desc;
+            DMATransferDesc *linklist_desc;
             qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma descriptor fetch addr:%lx \n", lintlist_addr + offset);
-            err = pci_dma_read(&dev->pci_dev, lintlist_addr + offset, &linklist_desc,
-                                    sizeof(linklist_desc));
-            if (err) {
-                qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
+            //err = pci_dma_read(&dev->pci_dev, lintlist_addr + offset, &linklist_desc,
+            //                        sizeof(linklist_desc));
+            //if (err) {
+            //    qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
+            //}
+            linklist_desc = (DMATransferDesc *)&dev->device_buffer[lintlist_addr + offset];
+            if  (linklist_desc->size == 0) {
+                break;
             }
-            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma descriptor: sar:%lx dar:%lx size:%x\n", linklist_desc.sar, linklist_desc.dar, linklist_desc.size);
+            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma descriptor: sar:%lx dar:%lx size:%x\n", linklist_desc->sar, linklist_desc->dar, linklist_desc->size);
             // perform dma opeartions.
             if (rw) {
-                qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc.dar, linklist_desc.sar, linklist_desc.size);
-                err = pci_dma_read(&dev->pci_dev, linklist_desc.sar, dev->device_buffer + linklist_desc.dar,
-                                        linklist_desc.size);
+                qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc->dar, linklist_desc->sar, linklist_desc->size);
+                err = pci_dma_write(&dev->pci_dev, linklist_desc->dar, dev->device_buffer + linklist_desc->sar,
+                                        linklist_desc->size);
                 if (err) {
                     qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_write err=%d\n", err);
                 }
             } else {
-                qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc.dar, linklist_desc.sar, linklist_desc.size);
-                err = pci_dma_write(&dev->pci_dev,linklist_desc.dar, dev->device_buffer + linklist_desc.sar,
-                                        linklist_desc.size);
+                qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc->dar, linklist_desc->sar, linklist_desc->size);
+                err = pci_dma_read(&dev->pci_dev,linklist_desc->sar, dev->device_buffer + linklist_desc->dar,
+                                        linklist_desc->size);
                 if (err) {
                     qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
                 }
             }
 
             // LINK NODE
-            if (linklist_desc.ctrl & (1 << 2)) {
-                if (linklist_desc.sar == dma->linklist_addr) {
+            if (linklist_desc->ctrl & (1 << 2)) {
+                if (linklist_desc->sar == dma->linklist_addr) {
                     break;
                 }
 
-                lintlist_addr = linklist_desc.sar;
+                lintlist_addr = linklist_desc->sar;
                 offset = 0;
                 continue;
             }
 
-            offset += sizeof(linklist_desc);
+            offset += sizeof(*linklist_desc);
         }
     }
     dw_edma_irq_raise(dev, chan * 2 + (!rw));
@@ -353,7 +357,7 @@ void dw_edma_dma_init(DW_EDMADevice *dev, Error **errp)
             }
         }
     } else {
-        dev->device_buffer = malloc(0x200000);
+        dev->device_buffer = mmap(NULL, 0x400000000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     }
 }
 
@@ -384,5 +388,5 @@ void dw_edma_dma_fini(DW_EDMADevice *dev)
     if (dev->has_soc_backend)
         munmap(dev->device_buffer, 0x400000000);
     else
-        free(dev->device_buffer);
+        munmap(dev->device_buffer, 0x400000000);
 }

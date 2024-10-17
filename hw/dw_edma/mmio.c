@@ -451,11 +451,11 @@ const MemoryRegionOps dw_edma_bar0_ops = {
     .write = dw_edma_bar0_write,
     .endianness = DEVICE_NATIVE_ENDIAN,
     .valid = {
-	.min_access_size = 1,
+	.min_access_size = 4,
 	.max_access_size = 8,
     },
     .impl = {
-        .min_access_size = 1,
+        .min_access_size = 4,
         .max_access_size = 8,
     },
 };
@@ -465,11 +465,11 @@ const MemoryRegionOps dw_edma_bar2_ops = {
     .write = dw_edma_bar2_write,
     .endianness = DEVICE_NATIVE_ENDIAN,
     .valid = {
-	.min_access_size = 4,
+	.min_access_size = 1,
 	.max_access_size = 8,
     },
     .impl = {
-        .min_access_size = 4,
+        .min_access_size = 1,
         .max_access_size = 8,
     },
 };

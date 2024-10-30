@@ -262,17 +262,17 @@ static uint64_t dw_edma_bar2_read(void *opaque, hwaddr addr, unsigned int size)
         return val;
     // comm with peer
     if (dev->has_soc_backend) {
-        qemuMmioCmd cmd;
-        cmd.rw = 0;
+        exPktCmd cmd;
+        cmd.type = EX_PKT_RD;
         cmd.addr = addr + dev->bar2_atu_base;
         cmd.length = size;
         cmd.data = 0;
 
-        int size_fifo = write(dev->qemu_req_fd, (void *)&cmd, sizeof(cmd));
+        int size_fifo = write(dev->tx_req_fd, (void *)&cmd, sizeof(cmd));
         if (size_fifo != sizeof(cmd))
             qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
-        size_fifo = read(dev->qemu_resp_fd, (void *)&cmd, sizeof(cmd));
+        size_fifo = read(dev->tx_resp_fd, (void *)&cmd, sizeof(cmd));
         if (size_fifo != sizeof(cmd))
             qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
@@ -325,13 +325,13 @@ static void dw_edma_bar2_write(void *opaque, hwaddr addr, uint64_t val,
         return;
     // comm with peer
     if (dev->has_soc_backend) {
-        qemuMmioCmd cmd;
-        cmd.rw = 1;
+        exPktCmd cmd;
+        cmd.type = EX_PKT_WR;
         cmd.addr = addr + dev->bar2_atu_base;
         cmd.length = size;
         cmd.data = val;
 
-        int size_fifo = write(dev->qemu_req_fd, (void *)&cmd, sizeof(cmd));
+        int size_fifo = write(dev->tx_req_fd, (void *)&cmd, sizeof(cmd));
         if (size_fifo != sizeof(cmd))
             qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
@@ -400,16 +400,16 @@ void dw_edma_bar2_init(DW_EDMADevice *dev, Error **errp)
                      &dev->bar2);
 
     if (dev->has_soc_backend) {
-        if (dev->qemu_req_fd_name) {
-            dev->qemu_req_fd = open(dev->qemu_req_fd_name, O_RDWR, 0644);
-            if (dev->qemu_req_fd == -1) {
-                printf("open fifo %s failed.\n", dev->qemu_req_fd_name);
+        if (dev->tx_req_fd_name) {
+            dev->tx_req_fd = open(dev->tx_req_fd_name, O_RDWR, 0644);
+            if (dev->tx_req_fd == -1) {
+                printf("open fifo %s failed.\n", dev->tx_req_fd_name);
             }
         }
-        if (dev->qemu_resp_fd_name) {
-            dev->qemu_resp_fd = open(dev->qemu_resp_fd_name, O_RDWR, 0644);
-            if (dev->qemu_req_fd == -1) {
-                printf("open fifo %s failed.\n", dev->qemu_resp_fd_name);
+        if (dev->tx_resp_fd_name) {
+            dev->tx_resp_fd = open(dev->tx_resp_fd_name, O_RDWR, 0644);
+            if (dev->tx_resp_fd == -1) {
+                printf("open fifo %s failed.\n", dev->tx_resp_fd_name);
             }
         }
     }
@@ -427,8 +427,8 @@ void dw_edma_bar2_init(DW_EDMADevice *dev, Error **errp)
 void dw_edma_bar2_fini(DW_EDMADevice *dev)
 {
     dw_edma_bar2_reset(dev);
-    close(dev->qemu_req_fd);
-    close(dev->qemu_resp_fd);
+    close(dev->tx_req_fd);
+    close(dev->tx_resp_fd);
 }
 
 /**

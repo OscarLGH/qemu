@@ -182,12 +182,13 @@ void dw_edma_irq_reset(DW_EDMADevice *dev)
 static void pipe_read_event(void *opaque)
 {
     DW_EDMADevice *dev = opaque;
-    int fd = dev->irq_fd;
-    char buf[1024];
-    ssize_t n = read(fd, buf, sizeof(buf));
+    int fd = dev->rx_req_fd;
+    exPktCmd cmd;
+    ssize_t n = read(fd, (char *)&cmd, sizeof(cmd));
 
     if (n > 0) {
-        dw_edma_irq_raise((DW_EDMADevice *)opaque, buf[0]);
+        if (cmd.type == EX_PKT_IRQ)
+            dw_edma_irq_raise((DW_EDMADevice *)opaque, cmd.data);
         //printf("trigger interrupt:%x\n", buf[0]);
     } else if (n == 0) {
         qemu_set_fd_handler(fd, NULL, NULL, NULL);
@@ -201,14 +202,14 @@ static void pipe_read_event(void *opaque)
 
 void start_async_irq_listener(DW_EDMADevice *dev)
 {
-    dev->irq_fd = open(dev->qemu_irq_fd_name, O_RDWR, 0644);
-    if (dev->irq_fd < 0) {
-        fprintf(stderr, "Failed to open pipe: %s\n", dev->qemu_irq_fd_name);
+    dev->rx_req_fd = open(dev->rx_req_fd_name, O_RDWR, 0644);
+    if (dev->rx_req_fd < 0) {
+        fprintf(stderr, "Failed to open pipe: %s\n", dev->rx_req_fd_name);
         return;
     }
 
     //AioContext *aio_context = qemu_get_aio_context();
-    qemu_set_fd_handler(dev->irq_fd, pipe_read_event, NULL, (void *)dev);
+    qemu_set_fd_handler(dev->rx_req_fd, pipe_read_event, NULL, (void *)dev);
 }
 
 /**

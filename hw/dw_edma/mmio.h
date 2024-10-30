@@ -29,11 +29,4 @@ void dw_edma_bar2_fini(DW_EDMADevice *dev);
 extern const MemoryRegionOps dw_edma_bar0_ops;
 extern const MemoryRegionOps dw_edma_bar2_ops;
 
-typedef struct qemuMmioCmd {
-    bool rw;
-    int length;
-    uint64_t addr;
-    uint64_t data;
-} qemuMmioCmd;
-
 #endif /* DW_EDMA_MMIO_H */

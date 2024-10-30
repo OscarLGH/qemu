@@ -132,9 +132,10 @@ static void dw_edma_device_reset(DeviceState *dev)
 static Property dw_edma_dev_properties[] = {
     DEFINE_PROP_BOOL("has_soc_backend", DW_EDMADevice, has_soc_backend,
                      true),
-    DEFINE_PROP_STRING("qemu_req_fd_name", DW_EDMADevice, qemu_req_fd_name),
-    DEFINE_PROP_STRING("qemu_resp_fd_name", DW_EDMADevice, qemu_resp_fd_name),
-    DEFINE_PROP_STRING("qemu_irq_fd_name", DW_EDMADevice, qemu_irq_fd_name),
+    DEFINE_PROP_STRING("tx_req_fd_name", DW_EDMADevice, tx_req_fd_name),
+    DEFINE_PROP_STRING("tx_resp_fd_name", DW_EDMADevice, tx_resp_fd_name),
+    DEFINE_PROP_STRING("rx_req_fd_name", DW_EDMADevice, rx_req_fd_name),
+    DEFINE_PROP_STRING("rx_resp_fd_name", DW_EDMADevice, rx_resp_fd_name),
     DEFINE_PROP_STRING("soc_backend_shm_name", DW_EDMADevice, soc_backend_shm_name),
     DEFINE_PROP_END_OF_LIST(),
 };

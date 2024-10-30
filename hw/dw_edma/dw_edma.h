@@ -34,6 +34,19 @@ typedef struct DW_EDMADeviceClass {
     PCIDeviceClass parent_class;
 } DW_EDMADeviceClass;
 
+enum exPktType {
+      EX_PKT_RD = 0,
+      EX_PKT_WR = 1,
+      EX_PKT_IRQ = 2
+};
+
+typedef struct exPktCmd {
+    enum exPktType type;
+    int length;
+    uint64_t addr;
+    uint64_t data;
+} exPktCmd;
+
 typedef struct DW_EDMADevice {
     /*< private >*/
     /* OOP hack : Our parent (PCIDevice) is part of the struct */
@@ -55,14 +68,19 @@ typedef struct DW_EDMADevice {
 
     /* IPC comm interface.*/
     bool has_soc_backend;
-    char *qemu_req_fd_name;
-    char *qemu_resp_fd_name;
-    char *qemu_irq_fd_name;
+    char *tx_req_fd_name;
+    char *tx_resp_fd_name;
+
+    char *rx_req_fd_name;
+    char *rx_resp_fd_name;
+
     char *soc_backend_shm_name;
-    int qemu_req_fd;
-    int qemu_resp_fd;
+
+    int tx_req_fd;
+    int tx_resp_fd;
+    int rx_req_fd;
+    int rx_resp_fd;
     int shm_fd;
-    int irq_fd;
 
     /* ATU reg. */
     uint64_t bar2_atu_base;

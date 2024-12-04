@@ -202,9 +202,13 @@ static void pipe_read_event(void *opaque)
 
 void start_async_irq_listener(DW_EDMADevice *dev)
 {
-    dev->rx_req_fd = open(dev->rx_req_fd_name, O_RDWR, 0644);
-    if (dev->rx_req_fd < 0) {
-        fprintf(stderr, "Failed to open pipe: %s\n", dev->rx_req_fd_name);
+    if (dev->has_soc_backend) {
+        dev->rx_req_fd = open(dev->rx_req_fd_name, O_RDWR, 0644);
+        if (dev->rx_req_fd < 0) {
+            fprintf(stderr, "Failed to open pipe: %s\n", dev->rx_req_fd_name);
+            return;
+        }
+    } else {
         return;
     }
 

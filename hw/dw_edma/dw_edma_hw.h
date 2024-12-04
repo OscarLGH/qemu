@@ -168,6 +168,7 @@
 #define DW_HDMA_REG_DMA_CTX_QOS_WR 0x3c
 #define DW_HDMA_REG_DMA_CTX_QOS_RD 0x13c
 
+#define CARD_SN 0x6000
 
 /* MMIO BAR0 Boundaries */
 #define DW_EDMA_HW_BAR0_START DW_EDMA_HW_BAR0_REG_0

@@ -51,23 +51,36 @@ static inline bool dw_edma_bar0_valid_access(hwaddr addr, unsigned int size)
  */
 static uint64_t dw_edma_bar0_read(void *opaque, hwaddr addr, unsigned int size)
 {
-    //DW_EDMADevice *dev = opaque;
+    DW_EDMADevice *dev = opaque;
     uint64_t val = ~0ULL;
     if (!dw_edma_bar0_valid_access(addr, size))
         return val;
 
     int chan = DW_HDMA_REG_GET_DMA_CTX_CHANNEL(addr);
     qemu_log_mask(LOG_GUEST_ERROR, "chan = %d\n", chan);
-    switch (addr % 0x200) {
-        case DW_HDMA_REG_STATUS_WR:
-            break;
-        case DW_HDMA_REG_STATUS_RD:
-            break;
-        case DW_HDMA_REG_INTR_STATUS_WR:
-            break;
-        case DW_HDMA_REG_INTR_STATUS_RD:
-            break;
+    if (addr < 0x4000) {
+        switch (addr % 0x200) {
+            case DW_HDMA_REG_STATUS_WR:
+                val = 0;
+                break;
+            case DW_HDMA_REG_STATUS_RD:
+                val = 0;
+                break;
+            case DW_HDMA_REG_INTR_STATUS_WR:
+                val = 0;
+                break;
+            case DW_HDMA_REG_INTR_STATUS_RD:
+                val = 0;
+                break;
+        }
+    } else {
+        switch(addr) {
+            case CARD_SN:
+                val = dev->sn;
+                break;
+        }
     }
+
     return val;
 }
 
@@ -278,7 +291,7 @@ static uint64_t dw_edma_bar2_read(void *opaque, hwaddr addr, unsigned int size)
 
         val = cmd.data;
     } else {
-        qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:addr = %lx size = %d!\n", addr, size);
+        printf( "bar2 read:addr = %lx size = %d!\n", addr, size);
         uint64_t *dptr_64 = (uint64_t *)dev->device_buffer;
         uint32_t *dptr_32 = (uint32_t *)dev->device_buffer;
         uint16_t *dptr_16 = (uint16_t *)dev->device_buffer;
@@ -336,7 +349,7 @@ static void dw_edma_bar2_write(void *opaque, hwaddr addr, uint64_t val,
             qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
     } else {
-        qemu_log_mask(LOG_GUEST_ERROR, "bar2 write:addr = %lx size = %d!\n", addr, size);
+        printf( "bar2 write:addr = %lx size = %d, value = %lx\n", addr, size, val);
         uint64_t *dptr_64 = (uint64_t *)dev->device_buffer;
         uint32_t *dptr_32 = (uint32_t *)dev->device_buffer;
         uint16_t *dptr_16 = (uint16_t *)dev->device_buffer;
@@ -396,6 +409,7 @@ void dw_edma_bar2_init(DW_EDMADevice *dev, Error **errp)
     /* Keeping the BAR size as the page size of the guest */
     memory_region_init_io(&dev->bar2, OBJECT(dev), &dw_edma_bar2_ops, dev,
                           "dw_edma-bar2", 0x400000000);
+    dev->bar2.disable_reentrancy_guard = true;
     pci_register_bar(&dev->pci_dev, 2, PCI_BASE_ADDRESS_MEM_TYPE_64 | PCI_BASE_ADDRESS_MEM_PREFETCH,
                      &dev->bar2);
 

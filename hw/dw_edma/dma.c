@@ -83,7 +83,7 @@ static void dw_edma_dma_execute(DW_EDMADevice *dev, int chan, bool rw)
         uint64_t offset = 0;
         while(1) {
             DMATransferDesc *linklist_desc;
-            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma descriptor fetch addr:%lx \n", lintlist_addr + offset);
+            printf( "qemu: dma descriptor fetch addr:%lx \n", lintlist_addr + offset);
             //err = pci_dma_read(&dev->pci_dev, lintlist_addr + offset, &linklist_desc,
             //                        sizeof(linklist_desc));
             //if (err) {
@@ -93,7 +93,7 @@ static void dw_edma_dma_execute(DW_EDMADevice *dev, int chan, bool rw)
             if  (linklist_desc->size == 0) {
                 break;
             }
-            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma descriptor: sar:%lx dar:%lx size:%x\n", linklist_desc->sar, linklist_desc->dar, linklist_desc->size);
+            printf("qemu: dma descriptor: sar:%lx dar:%lx size:%x\n", linklist_desc->sar, linklist_desc->dar, linklist_desc->size);
             // perform dma opeartions.
             if (rw) {
                 qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc->dar, linklist_desc->sar, linklist_desc->size);
@@ -357,7 +357,7 @@ void dw_edma_dma_init(DW_EDMADevice *dev, Error **errp)
             }
         }
     } else {
-        dev->device_buffer = mmap(NULL, 0x400000000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        dev->device_buffer = mmap(NULL, 0x400000000, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     }
 }
 

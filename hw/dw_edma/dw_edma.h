@@ -85,6 +85,8 @@ typedef struct DW_EDMADevice {
     /* ATU reg. */
     uint64_t bar2_atu_base;
 
+    uint32_t sn;
+
     /* Registers in BAR0 */
     uint64_t reg[DW_EDMA_HW_BAR0_REG_CNT];
 } DW_EDMADevice;

@@ -92,3 +92,4 @@ config XLNX_ZYNQMP
 
 source pciemu/Kconfig
 source dw_edma/Kconfig
+source dw_axi_dmac/Kconfig

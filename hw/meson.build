@@ -71,3 +71,4 @@ subdir('xtensa')
 
 subdir('pciemu')
 subdir('dw_edma')
+subdir('dw_axi_dmac')

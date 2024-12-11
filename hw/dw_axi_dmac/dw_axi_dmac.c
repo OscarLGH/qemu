@@ -65,35 +65,6 @@ static void dw_axi_dmac_device_init(PCIDevice *pci_dev, Error **errp)
     dw_axi_dmac_dma_init(dev, errp);
 
     return;
-
-    Error *local_err = NULL;
-    int offset = 0x60;
-    int ret = pci_add_capability(pci_dev, PCI_EXT_CAP_ID_VNDR, offset,
-                                 0x18, &local_err);
-    if (ret) {
-        printf("add capability failed.\n");
-    }
-    pci_set_long(pci_dev->config + offset + PCI_VNDR_HEADER,
-                 DW_PCIE_VSEC_DMA_ID | (0x18 << 20)
-                 );
-    int dma_reg_bar = 0;
-    pci_set_long(pci_dev->config + offset + 8,
-                 AXI_DMAC_MF_HDMA_NATIVE | (dma_reg_bar << 8)
-                 );
-
-    int rd_ch = 8;
-    int wr_ch = 8;
-    pci_set_long(pci_dev->config + offset + 0xc,
-                 wr_ch | (rd_ch << 16)
-                 );
-
-    unsigned long reg_offset = 0x10000;
-    pci_set_long(pci_dev->config + offset + 0x14,
-                 reg_offset
-                 );
-    pci_set_long(pci_dev->config + offset + 0x10,
-                 reg_offset << 32
-                 );
 }
 
 /**

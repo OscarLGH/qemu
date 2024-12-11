@@ -13,6 +13,9 @@
 
 #define DW_AXI_DMAC_IRQ_MAX_VECTORS 64
 
+#define DW_AXI_DMAC_HW_IRQ_VECTOR_START 0
+#define DW_AXI_DMAC_HW_IRQ_VECTOR_END (DW_AXI_DMAC_IRQ_MAX_VECTORS-1)
+
 /* forward declaration (defined in dw_axi_dmac.h) to avoid circular reference */
 typedef struct DW_AXI_DMACDevice DW_AXI_DMACDevice;
 

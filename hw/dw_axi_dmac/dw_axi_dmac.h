@@ -56,8 +56,7 @@ typedef struct DW_AXI_DMACDevice {
     IRQStatus irq;
 
     /* DMAs */
-    DMAEngine wr_dma_chs[DW_AXI_DMAC_WR_CHANNELS];
-    DMAEngine rd_dma_chs[DW_AXI_DMAC_RD_CHANNELS];
+    DMAEngine dma_chs[DMAC_MAX_CHANNELS];
 
     char *device_buffer;
 
@@ -87,7 +86,7 @@ typedef struct DW_AXI_DMACDevice {
     uint32_t sn;
 
     /* Registers in BAR0 */
-    uint64_t reg[DW_AXI_DMAC_HW_BAR0_REG_CNT];
+    uint64_t reg[0x4000];
 } DW_AXI_DMACDevice;
 
 #endif /* DW_AXI_DMAC_H */

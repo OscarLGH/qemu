@@ -28,15 +28,24 @@ typedef uint64_t dma_mask_t;
 
 /* transfer descriptor */
 typedef struct DMATransferDesc {
-    uint32_t ctrl;
-    uint32_t size;
-    dma_addr_t sar;
-    dma_addr_t dar;
+    uint64_t SAR;
+    uint64_t DAR;
+    uint32_t BLOCK_TS;
+    uint32_t reserved;
+    uint64_t LLP;
+    uint64_t CTL;
+    uint32_t WB_SSTAT;
+    uint32_t WB_DSTAT;
+    uint64_t LLP_STATUS;
+    uint64_t CRCREG;
 } DMATransferDesc;
+
 
 /* configuration of the DMA engine pre-execution */
 typedef struct DMAConfig {
     dma_mask_t mask;
+    int transfer_type_flow_ctrl;
+    int multblk_type;
 } DMAConfig;
 
 /* status of the DMA engine */
@@ -49,6 +58,9 @@ typedef enum DMAStatus {
 typedef struct DMAEngine {
     DMAConfig config;
     DMAStatus status;
+
+    uint64_t cfg;
+    uint64_t ctl;
     bool ch_en;
     bool intr_enable;
     bool remote_intr_enable;
@@ -60,22 +72,9 @@ typedef struct DMAEngine {
     uint8_t *buff;
 } DMAEngine;
 
+#define DW_AXI_DMAC_REG_GET_DMA_CTX_CHANNEL(addr) ((addr-COMMON_REG_LEN)/CHAN_REG_LEN)
 
-void dw_axi_dmac_dma_config_txdesc_src_lo(DW_AXI_DMACDevice *dev, dma_addr_t src, int chan, bool rw);
-void dw_axi_dmac_dma_config_txdesc_src_hi(DW_AXI_DMACDevice *dev, dma_addr_t src, int chan, bool rw);
-void dw_axi_dmac_dma_config_txdesc_src(DW_AXI_DMACDevice *dev, dma_addr_t src, int chan, bool rw);
-
-void dw_axi_dmac_dma_config_txdesc_dst_lo(DW_AXI_DMACDevice *dev, dma_addr_t dst, int chan, bool rw);
-void dw_axi_dmac_dma_config_txdesc_dst_hi(DW_AXI_DMACDevice *dev, dma_addr_t dst, int chan, bool rw);
-void dw_axi_dmac_dma_config_txdesc_dst(DW_AXI_DMACDevice *dev, dma_addr_t dst, int chan, bool rw);
-
-void dw_axi_dmac_dma_config_linklist_lo(DW_AXI_DMACDevice *dev, dma_addr_t dst, int chan, bool rw);
-void dw_axi_dmac_dma_config_linklist_hi(DW_AXI_DMACDevice *dev, dma_addr_t dst, int chan, bool rw);
-void dw_axi_dmac_dma_config_linklist(DW_AXI_DMACDevice *dev, dma_addr_t dst, int chan, bool rw);
-
-void dw_axi_dmac_dma_config_txdesc_len(DW_AXI_DMACDevice *dev, dma_size_t size, int chan, bool rw);
-
-void dw_axi_dmac_dma_doorbell_ring(DW_AXI_DMACDevice *dev, int chan, bool rw);
+void dw_axi_dmac_dma_doorbell_ring(DW_AXI_DMACDevice *dev, int chan);
 
 void dw_axi_dmac_dma_reset(DW_AXI_DMACDevice *dev);
 

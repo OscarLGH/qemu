@@ -64,7 +64,7 @@ static inline void dw_axi_dmac_irq_init_msix(DW_AXI_DMACDevice *dev, Error **err
 static inline void dw_axi_dmac_irq_init_intx(DW_AXI_DMACDevice *dev, Error **errp)
 {
     uint8_t *pci_conf = dev->pci_dev.config;
-    pci_config_set_interrupt_pin(pci_conf, DW_AXI_DMAC_HW_IRQ_INTX + 1);
+    pci_config_set_interrupt_pin(pci_conf, 1 + 1);
 }
 
 /**

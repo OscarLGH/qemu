@@ -40,13 +40,78 @@ typedef struct DMATransferDesc {
     uint64_t CRCREG;
 } DMATransferDesc;
 
-
 /* configuration of the DMA engine pre-execution */
 typedef struct DMAConfig {
     dma_mask_t mask;
-    int transfer_type_flow_ctrl;
-    int multblk_type;
 } DMAConfig;
+
+typedef union {
+    struct {
+        uint64_t SRC_MULTBLK_TYPE:2;
+        uint64_t DST_MULTBLK_TYPE:2;
+        uint64_t reserved0:13;
+        uint64_t LLI_AUTO_RESUME_REQ_EN:1;
+        uint64_t RD_UID:3;
+        uint64_t reserved1:4;
+        uint64_t WR_UID:3;
+        uint64_t reserved2:4; //[31:28]
+        uint64_t TT_FC:3; //[34:32]
+        uint64_t HS_SEL_SRC:1;
+        uint64_t HS_SEL_DST:1;
+        uint64_t SRC_HWHS_POL:1;
+        uint64_t DST_HWHS_POL:1;
+        uint64_t reserved3:10;
+        uint64_t CH_PRIOR:3;
+        uint64_t LOCK_CH:1;
+        uint64_t LOCK_CH_L:2;
+        uint64_t SRC_OSR_LMT:4;
+        uint64_t DST_OSR_LMT:4;
+        uint64_t reserved4:1; //[63]
+    } reg_field;
+    struct {
+        uint32_t lo32;
+        uint32_t hi32;
+    } reg32;
+    uint64_t reg64;
+} CHx_CFG;
+
+typedef union {
+    struct {
+        uint64_t SMS:1;
+        uint64_t reserved0:1;
+        uint64_t DMS:1;
+        uint64_t reserved1:1;
+        uint64_t SNIC:1;
+        uint64_t reserved2:1;
+        uint64_t DNIC:1;
+        uint64_t CRC_EN:1;
+        uint64_t SRC_TR_WIDTH:3; //[10:8]
+        uint64_t DST_TR_WIDTH:3;
+        uint64_t SRC_MSIZE:4;
+        uint64_t DST_MSIZE:4;
+        uint64_t AR_CACHE:4;
+        uint64_t AW_CACHE:4;
+        uint64_t NonPosted_LastWrite_En:1;
+        uint64_t reserved3:1; //[31]
+        uint64_t AR_PROT:3;
+        uint64_t AW_PROT:3;
+        uint64_t ARLEN_EN:1;
+        uint64_t ARLEN:8;
+        uint64_t AWLEN_EN:1; //[47]
+        uint64_t AWLEN:8;
+        uint64_t SRC_STAT_EN:1;
+        uint64_t DST_STAT_EN:1;
+        uint64_t IOC_BlkTfr:1;
+        uint64_t reserved4:3;
+        uint64_t SHADOWREG_OR_LLI_LAST:1;
+        uint64_t SHADOWREG_OR_LLI_VALID:1;
+    } reg_field;
+    struct {
+        uint32_t lo32;
+        uint32_t hi32;
+    } reg32;
+    uint64_t reg64;
+} CHx_CTL;
 
 /* status of the DMA engine */
 typedef enum DMAStatus {
@@ -59,17 +124,13 @@ typedef struct DMAEngine {
     DMAConfig config;
     DMAStatus status;
 
-    uint64_t cfg;
-    uint64_t ctl;
-    bool ch_en;
-    bool intr_enable;
-    bool remote_intr_enable;
-    bool list_dma;
+    uint64_t sar;
+    uint64_t dar;
+    uint64_t block_ts;
+    dma_addr_t llp;
 
-    DMATransferDesc txdesc;
-    dma_addr_t linklist_addr;
-    DMATransferDesc *txdesc_head;
-    uint8_t *buff;
+    CHx_CFG cfg;
+    CHx_CTL ctl;
 } DMAEngine;
 
 #define DW_AXI_DMAC_REG_GET_DMA_CTX_CHANNEL(addr) ((addr-COMMON_REG_LEN)/CHAN_REG_LEN)

@@ -58,6 +58,9 @@ typedef struct DW_AXI_DMACDevice {
     /* DMAs */
     DMAEngine dma_chs[DMAC_MAX_CHANNELS];
 
+    // global config regs.
+    reg ch_en; //corresponding to CH_EN
+
     char *device_buffer;
 
     /* Memory Regions */

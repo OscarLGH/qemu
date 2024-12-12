@@ -55,13 +55,36 @@ static uint64_t dw_axi_dmac_bar0_read(void *opaque, hwaddr addr, unsigned int si
     if (!dw_axi_dmac_bar0_valid_access(addr, size))
         return val;
 
+    //printf("qemu mmio read: addr = %lx val = %lx\n", addr, val);
+
     int chan = DW_AXI_DMAC_REG_GET_DMA_CTX_CHANNEL(addr);
     qemu_log_mask(LOG_GUEST_ERROR, "chan = %d\n", chan);
     if (addr < COMMON_REG_LEN) {
-        switch (addr) {
-            case 0:
-                val = 0;
-                break;
+        if (size == 8) {
+            switch(addr) {
+                case DMAC_CHEN:
+                    val = dev->ch_en.reg64;
+                    break;
+            }
+        } else if (size == 4) {
+            switch(addr) {
+                case DMAC_CHEN_L:
+                    val = dev->ch_en.reg32.lo32;
+                    for (int i = 0; i < 32; i++) {
+                        if (val & (1 << i)) {
+                            dw_axi_dmac_dma_doorbell_ring(dev, i);
+                        }
+                    }
+                    break;
+                case DMAC_CHEN_H:
+                    val = dev->ch_en.reg32.hi32;
+                    for (int i = 32; i < 64; i++) {
+                        if (val & (1 << i)) {
+                            dw_axi_dmac_dma_doorbell_ring(dev, i);
+                        }
+                    }
+                    break;
+            }
         }
     } else {
         switch(addr) {
@@ -92,13 +115,16 @@ static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
     if (!dw_axi_dmac_bar0_valid_access(addr, size))
         return;
 
+    //printf("qemu mmio: addr = %lx val = %lx size = %d\n", addr, val, size);
+
     qemu_log_mask(LOG_GUEST_ERROR, "qemu mmio: addr = %lx val = %lx\n", addr, val);
     DMAEngine *dma;
     if (addr < COMMON_REG_LEN) {
         if (size == 8) {
             switch(addr) {
                 case DMAC_CHEN:
-                    for (int i = 0; i < 64; i++) {
+                    dev->ch_en.reg64 = val;
+                    for (int i = 0; i < 64 && i < DMAC_MAX_CHANNELS; i++) {
                         if (val & (1 << i)) {
                             dw_axi_dmac_dma_doorbell_ring(dev, i);
                         }
@@ -108,14 +134,16 @@ static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
         } else if (size == 4) {
             switch(addr) {
                 case DMAC_CHEN_L:
-                    for (int i = 0; i < 32; i++) {
+                    dev->ch_en.reg32.lo32 = val;
+                    for (int i = 0; i < 32 && i < DMAC_MAX_CHANNELS; i++) {
                         if (val & (1 << i)) {
                             dw_axi_dmac_dma_doorbell_ring(dev, i);
                         }
                     }
                     break;
                 case DMAC_CHEN_H:
-                    for (int i = 32; i < 64; i++) {
+                    dev->ch_en.reg32.hi32 = val;
+                    for (int i = 32; i < 64 && i < DMAC_MAX_CHANNELS; i++) {
                         if (val & (1 << i)) {
                             dw_axi_dmac_dma_doorbell_ring(dev, i);
                         }
@@ -131,13 +159,19 @@ static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
         if (size == 8) {
             switch ((addr - COMMON_REG_LEN) % CHAN_REG_LEN) {
             case CH_SAR:
+                dma->sar = val;
+                break;
             case CH_DAR:
+                dma->dar = val;
+                break;
             case CH_BLOCK_TS:
+                dma->block_ts = val;
+                break;
             case CH_CTL:
-                dma->cfg = val;
+                dma->ctl.reg64 = val;
                 break;
             case CH_LLP:
-                dma->linklist_addr = val;
+                dma->llp = val;
                 break;
             case CH_INTSTATUS_ENA:
                 break;
@@ -152,16 +186,16 @@ static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
         } else if (size == 4) {
             switch ((addr - COMMON_REG_LEN) % CHAN_REG_LEN) {
             case CH_CTL_L:
-                dma->ctl = (dma->ctl &0xffffffff00000000) | val;
+                dma->ctl.reg32.lo32 = val;
                 break;
             case CH_CTL_H:
-                dma->ctl = (dma->ctl &0x00000000ffffffff) | (val << 32);
+                dma->ctl.reg32.hi32 = val;
                 break;
             case CH_CFG_L:
-                dma->cfg = (dma->cfg &0xffffffff00000000) | val;
+                dma->cfg.reg32.lo32 = val;
                 break;
             case CH_CFG_H:
-                dma->cfg = (dma->cfg &0x00000000ffffffff) | (val << 32);
+                dma->cfg.reg32.hi32 = val;
                 break;
             }
         }
@@ -269,7 +303,7 @@ static uint64_t dw_axi_dmac_bar2_read(void *opaque, hwaddr addr, unsigned int si
 
         val = cmd.data;
     } else {
-        printf( "bar2 read:addr = %lx size = %d!\n", addr, size);
+        //printf( "bar2 read:addr = %lx size = %d!\n", addr, size);
         uint64_t *dptr_64 = (uint64_t *)dev->device_buffer;
         uint32_t *dptr_32 = (uint32_t *)dev->device_buffer;
         uint16_t *dptr_16 = (uint16_t *)dev->device_buffer;
@@ -327,7 +361,7 @@ static void dw_axi_dmac_bar2_write(void *opaque, hwaddr addr, uint64_t val,
             qemu_log_mask(LOG_GUEST_ERROR, "bar2 read:write req size:%d\n", size_fifo);
 
     } else {
-        printf( "bar2 write:addr = %lx size = %d, value = %lx\n", addr, size, val);
+        //printf( "bar2 write:addr = %lx size = %d, value = %lx\n", addr, size, val);
         uint64_t *dptr_64 = (uint64_t *)dev->device_buffer;
         uint32_t *dptr_32 = (uint32_t *)dev->device_buffer;
         uint16_t *dptr_16 = (uint16_t *)dev->device_buffer;

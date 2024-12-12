@@ -302,4 +302,12 @@ enum {
 #define DW_AXI_DMAC_HW_DMA_AREA_START 0x0
 #define DW_AXI_DMAC_HW_DMA_AREA_SIZE DW_AXI_DMAC_HW_BAR2_END
 
+typedef union reg {
+    struct {
+        uint32_t lo32;
+        uint32_t hi32;
+    } reg32;
+    uint64_t reg64;
+} reg;
+
 #endif /* DW_AXI_DMAC_HW_H */

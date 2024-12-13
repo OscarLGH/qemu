@@ -124,10 +124,10 @@ typedef struct DMAEngine {
     DMAConfig config;
     DMAStatus status;
 
-    uint64_t sar;
-    uint64_t dar;
-    uint64_t block_ts;
-    dma_addr_t llp;
+    reg sar;
+    reg dar;
+    reg block_ts;
+    reg llp;
 
     CHx_CFG cfg;
     CHx_CTL ctl;

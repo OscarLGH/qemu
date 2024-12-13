@@ -159,19 +159,19 @@ static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
         if (size == 8) {
             switch ((addr - COMMON_REG_LEN) % CHAN_REG_LEN) {
             case CH_SAR:
-                dma->sar = val;
+                dma->sar.reg64 = val;
                 break;
             case CH_DAR:
-                dma->dar = val;
+                dma->dar.reg64 = val;
                 break;
             case CH_BLOCK_TS:
-                dma->block_ts = val;
+                dma->block_ts.reg64 = val;
                 break;
             case CH_CTL:
                 dma->ctl.reg64 = val;
                 break;
             case CH_LLP:
-                dma->llp = val;
+                dma->llp.reg64 = val;
                 break;
             case CH_INTSTATUS_ENA:
                 break;
@@ -185,6 +185,24 @@ static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
             }
         } else if (size == 4) {
             switch ((addr - COMMON_REG_LEN) % CHAN_REG_LEN) {
+            case CH_SAR_L:
+                dma->sar.reg32.lo32 = val;
+                break;
+            case CH_SAR_H:
+                dma->sar.reg32.hi32 = val;
+                break;
+            case CH_DAR_L:
+                dma->dar.reg32.lo32 = val;
+                break;
+            case CH_DAR_H:
+                dma->dar.reg32.hi32 = val;
+                break;
+            case CH_BLOCK_TS_L:
+                dma->block_ts.reg32.lo32 = val;
+                break;
+            case CH_BLOCK_TS_H:
+                dma->block_ts.reg32.hi32 = val;
+                break;
             case CH_CTL_L:
                 dma->ctl.reg32.lo32 = val;
                 break;
@@ -196,6 +214,19 @@ static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
                 break;
             case CH_CFG_H:
                 dma->cfg.reg32.hi32 = val;
+                break;
+            case CH_LLP_L:
+                dma->dar.reg32.lo32 = val;
+                break;
+            case CH_LLP_H:
+                dma->dar.reg32.hi32 = val;
+                break;
+            case CH_INTSTATUS_ENA_L:
+            case CH_INTSTATUS_L:
+            case CH_INTCLEAR_L:
+            case CH_INTSTATUS_ENA_H:
+            case CH_INTSTATUS_H:
+            case CH_INTCLEAR_H:
                 break;
             }
         }

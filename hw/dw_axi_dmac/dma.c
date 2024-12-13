@@ -6,7 +6,7 @@
  */
 
 #include "qemu/osdep.h"
-#include "qemu/log.h"
+//#include "qemu/log.h"
 #include "dma.h"
 #include "irq.h"
 #include "dw_axi_dmac.h"
@@ -16,6 +16,10 @@
  *  Private
  * -----------------------------------------------------------------------------
  */
+#define qemu_log_mask(MASK, FMT, ...)                   \
+    do {                                                \
+            printf(FMT, ## __VA_ARGS__);                \
+    } while (0)
 
 /**
  * dw_axi_dmac_dma_execute: Execute the DMA operation
@@ -35,16 +39,16 @@ static void dw_axi_dmac_shadow_reg_mblk_transfer(DW_AXI_DMACDevice *dev, int cha
     qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma execute,chan = %d.\n", chan);
     qemu_log_mask(LOG_GUEST_ERROR, "shadow_reg_mblk:\n");
     if (dma->cfg.reg_field.TT_FC == DWAXIDMAC_TT_FC_MEM_TO_PER_DMAC) {
-        qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write to device: sar = %lx dar = %lx len = %lx\n \n", dma->sar, dma->dar, dma->block_ts);
-        err = pci_dma_read(&dev->pci_dev, dma->dar, dev->device_buffer + dma->sar,
-                                dma->block_ts * pow(2, dma->ctl.reg_field.SRC_TR_WIDTH));
+        qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write to device: sar = %lx dar = %lx len = %lx\n \n", dma->sar.reg64, dma->dar.reg64, dma->block_ts.reg64);
+        err = pci_dma_read(&dev->pci_dev, dma->dar.reg64, dev->device_buffer + dma->sar.reg64,
+                                dma->block_ts.reg64 * pow(2, dma->ctl.reg_field.SRC_TR_WIDTH));
         if (err) {
             qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_write err=%d\n", err);
         }
     } else {
-        qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma read from device: sar = %lx dar = %lx len = %lx\n \n", dma->sar, dma->dar, dma->block_ts);
-        err = pci_dma_write(&dev->pci_dev, dma->dar, dev->device_buffer + dma->sar,
-                                dma->block_ts * pow(2, dma->ctl.reg_field.SRC_TR_WIDTH));
+        qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma read from device: sar = %lx dar = %lx len = %lx\n \n", dma->sar.reg64, dma->dar.reg64, dma->block_ts.reg64);
+        err = pci_dma_write(&dev->pci_dev, dma->dar.reg64, dev->device_buffer + dma->sar.reg64,
+                                dma->block_ts.reg64 * pow(2, dma->ctl.reg_field.SRC_TR_WIDTH));
         if (err) {
             qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
         }
@@ -68,7 +72,7 @@ static void dw_axi_dmac_linklist_mblk_transfer(DW_AXI_DMACDevice *dev, int chan)
     qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma execute,chan = %d.\n", chan);
 
     qemu_log_mask(LOG_GUEST_ERROR, "list dma:\n");
-    dma_addr_t linklist_addr = dma->llp;
+    dma_addr_t linklist_addr = dma->llp.reg64;
     uint64_t offset = 0;
     DMATransferDesc *linklist_desc = malloc(sizeof(*linklist_desc));
     while(1) {
@@ -80,28 +84,33 @@ static void dw_axi_dmac_linklist_mblk_transfer(DW_AXI_DMACDevice *dev, int chan)
             qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
         }
         //linklist_desc = (DMATransferDesc *)&dev->device_buffer[linklist_addr + offset];
-        dma->sar = linklist_desc->SAR;
-        dma->dar = linklist_desc->DAR;
-        dma->block_ts = linklist_desc->BLOCK_TS;
+        dma->sar.reg64 = linklist_desc->SAR;
+        dma->dar.reg64 = linklist_desc->DAR;
+        dma->block_ts.reg64 = linklist_desc->BLOCK_TS;
         dma->ctl.reg64 = linklist_desc->CTL;
-        dma->llp = linklist_desc->LLP;
+        dma->llp.reg64 = linklist_desc->LLP;
 
         //printf("qemu: dma descriptor: sar:%lx dar:%lx size:%x\n", linklist_desc->SAR, linklist_desc->DAR, linklist_desc->BLOCK_TS);
         // perform dma opeartions.
-        if (dma->cfg.reg_field.TT_FC == DWAXIDMAC_TT_FC_MEM_TO_PER_DMAC) {
-            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc->DAR, linklist_desc->SAR, linklist_desc->BLOCK_TS);
-            err = pci_dma_write(&dev->pci_dev, linklist_desc->DAR, dev->device_buffer + linklist_desc->SAR,
-                                    linklist_desc->BLOCK_TS * pow(2, dma->ctl.reg_field.SRC_TR_WIDTH));
+        if (dma->cfg.reg_field.TT_FC == DWAXIDMAC_TT_FC_MEM_TO_MEM_DMAC
+        && dma->ctl.reg_field.DMS == 1 && dma->ctl.reg_field.SMS == 0) {
+            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma read: dar = %lx sar = %lx len = %x\n \n", linklist_desc->DAR, linklist_desc->SAR, linklist_desc->BLOCK_TS * (1 << dma->ctl.reg_field.SRC_TR_WIDTH));
+            err = pci_dma_read(&dev->pci_dev, linklist_desc->SAR, dev->device_buffer + linklist_desc->DAR,
+                                    linklist_desc->BLOCK_TS * (1 << dma->ctl.reg_field.SRC_TR_WIDTH));
             if (err) {
                 qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_write err=%d\n", err);
             }
-        } else {
-            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc->DAR, linklist_desc->SAR, linklist_desc->BLOCK_TS);
-            err = pci_dma_read(&dev->pci_dev,linklist_desc->SAR, dev->device_buffer + linklist_desc->DAR,
-                                    linklist_desc->BLOCK_TS * pow(2, dma->ctl.reg_field.SRC_TR_WIDTH));
+        } else if (dma->cfg.reg_field.TT_FC == DWAXIDMAC_TT_FC_MEM_TO_MEM_DMAC
+        && dma->ctl.reg_field.DMS == 0 && dma->ctl.reg_field.SMS == 1) {
+            qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write: dar = %lx sar = %lx len = %x\n \n", linklist_desc->DAR, linklist_desc->SAR, linklist_desc->BLOCK_TS * (1 << dma->ctl.reg_field.SRC_TR_WIDTH));
+            err = pci_dma_write(&dev->pci_dev,linklist_desc->DAR, dev->device_buffer + linklist_desc->SAR,
+                                    linklist_desc->BLOCK_TS * (1 << dma->ctl.reg_field.SRC_TR_WIDTH));
             if (err) {
                 qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
             }
+        } else {
+            printf("Unsupport DMA type.\n");
+            break;
         }
         // LAST DESC
         if (linklist_desc->CTL & (CH_CTL_H_LLI_LAST << 32)) {
@@ -127,16 +136,16 @@ static void dw_axi_dmac_sblk_transfer(DW_AXI_DMACDevice *dev, int chan)
 
     qemu_log_mask(LOG_GUEST_ERROR, "sblk transfer:\n");
     if (dma->cfg.reg_field.TT_FC == DWAXIDMAC_TT_FC_MEM_TO_PER_DMAC) {
-        qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write to device: sar = %lx dar = %lx len = %lx\n \n", dma->sar, dma->dar, dma->block_ts);
-        err = pci_dma_read(&dev->pci_dev, dma->sar, dev->device_buffer + dma->dar,
-                                dma->block_ts * pow(2, dma->ctl.reg_field.SRC_TR_WIDTH));
+        qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma write to device: sar = %lx dar = %lx len = %lx\n \n", dma->sar.reg64, dma->dar.reg64, dma->block_ts.reg64);
+        err = pci_dma_read(&dev->pci_dev, dma->sar.reg64, dev->device_buffer + dma->dar.reg64,
+                                dma->block_ts.reg64 * (1 << dma->ctl.reg_field.SRC_TR_WIDTH));
         if (err) {
             qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_write err=%d\n", err);
         }
     } else {
-        qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma read from device: sar = %lx dar = %lx len = %lx\n \n", dma->sar, dma->dar, dma->block_ts);
-        err = pci_dma_write(&dev->pci_dev, dma->dar, dev->device_buffer + dma->sar,
-                                dma->block_ts * pow(2, dma->ctl.reg_field.SRC_TR_WIDTH));
+        qemu_log_mask(LOG_GUEST_ERROR, "qemu: dma read from device: sar = %lx dar = %lx len = %lx\n \n", dma->sar.reg64, dma->dar.reg64, dma->block_ts.reg64);
+        err = pci_dma_write(&dev->pci_dev, dma->dar.reg64, dev->device_buffer + dma->sar.reg64,
+                                dma->block_ts.reg64 * (1 << dma->ctl.reg_field.SRC_TR_WIDTH));
         if (err) {
             qemu_log_mask(LOG_GUEST_ERROR, "pci_dma_read err=%d\n", err);
         }

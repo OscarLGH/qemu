@@ -50,8 +50,14 @@
 
 /* DMA channel registers offset */
 #define CH_SAR			0x000 /* R/W Chan Source Address */
+#define CH_SAR_L		0x000 /* R/W Chan Source Address */
+#define CH_SAR_H		0x004 /* R/W Chan Source Address */
 #define CH_DAR			0x008 /* R/W Chan Destination Address */
+#define CH_DAR_L		0x008 /* R/W Chan Destination Address */
+#define CH_DAR_H		0x00C /* R/W Chan Destination Address */
 #define CH_BLOCK_TS		0x010 /* R/W Chan Block Transfer Size */
+#define CH_BLOCK_TS_L	0x010 /* R/W Chan Block Transfer Size */
+#define CH_BLOCK_TS_H	0x014 /* R/W Chan Block Transfer Size */
 #define CH_CTL			0x018 /* R/W Chan Control */
 #define CH_CTL_L		0x018 /* R/W Chan Control 00-31 */
 #define CH_CTL_H		0x01C /* R/W Chan Control 32-63 */
@@ -59,7 +65,11 @@
 #define CH_CFG_L		0x020 /* R/W Chan Configuration 00-31 */
 #define CH_CFG_H		0x024 /* R/W Chan Configuration 32-63 */
 #define CH_LLP			0x028 /* R/W Chan Linked List Pointer */
+#define CH_LLP_L		0x028 /* R/W Chan Linked List Pointer */
+#define CH_LLP_H		0x02C /* R/W Chan Linked List Pointer */
 #define CH_STATUS		0x030 /* R Chan Status */
+#define CH_STATUS_L		0x030 /* R Chan Status */
+#define CH_STATUS_H		0x034 /* R Chan Status */
 #define CH_SWHSSRC		0x038 /* R/W Chan SW Handshake Source */
 #define CH_SWHSDST		0x040 /* R/W Chan SW Handshake Destination */
 #define CH_BLK_TFR_RESUMEREQ	0x048 /* W Chan Block Transfer Resume Req */
@@ -70,9 +80,17 @@
 #define CH_SSTATAR		0x070 /* R/W Chan Source Status Fetch Addr */
 #define CH_DSTATAR		0x078 /* R/W Chan Destination Status Fetch Addr */
 #define CH_INTSTATUS_ENA	0x080 /* R/W Chan Interrupt Status Enable */
+#define CH_INTSTATUS_ENA_L	0x080 /* R/W Chan Interrupt Status Enable */
+#define CH_INTSTATUS_ENA_H	0x084 /* R/W Chan Interrupt Status Enable */
 #define CH_INTSTATUS		0x088 /* R/W Chan Interrupt Status */
+#define CH_INTSTATUS_L		0x088 /* R/W Chan Interrupt Status */
+#define CH_INTSTATUS_H		0x08C /* R/W Chan Interrupt Status */
 #define CH_INTSIGNAL_ENA	0x090 /* R/W Chan Interrupt Signal Enable */
+#define CH_INTSIGNAL_ENA_L	0x090 /* R/W Chan Interrupt Signal Enable */
+#define CH_INTSIGNAL_ENA_H	0x094 /* R/W Chan Interrupt Signal Enable */
 #define CH_INTCLEAR		0x098 /* W Chan Interrupt Clear */
+#define CH_INTCLEAR_L	0x098 /* W Chan Interrupt Clear */
+#define CH_INTCLEAR_H	0x09C /* W Chan Interrupt Clear */
 
 /* These Apb registers are used by Intel KeemBay SoC */
 #define DMAC_APB_CFG		0x000 /* DMAC Apb Configuration Register */

@@ -250,6 +250,7 @@ static void dw_axi_dmac_reg_wr_ops(DW_AXI_DMACDevice *dev, hwaddr addr, uint64_t
             case CH_INTSTATUS:
                 break;
             case CH_INTCLEAR:
+                dma->int_status.reg64 ^= val;
                 break;
 
             default:
@@ -303,7 +304,10 @@ static void dw_axi_dmac_reg_wr_ops(DW_AXI_DMACDevice *dev, hwaddr addr, uint64_t
                 dma->int_status.reg32.hi32 = val;
                 break;
             case CH_INTCLEAR_L:
+                dma->int_status.reg32.lo32 ^= val;
+                break;
             case CH_INTCLEAR_H:
+                dma->int_status.reg32.hi32 ^= val;
                 break;
             }
         }

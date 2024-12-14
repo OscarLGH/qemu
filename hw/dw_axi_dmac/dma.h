@@ -113,6 +113,19 @@ typedef union {
     uint64_t reg64;
 } CHx_CTL;
 
+typedef union {
+    struct {
+        uint64_t BLOCK_TRR_DONE_IntStat:1;
+        uint64_t DMA_TFR_DONE_IntStat:1;
+        uint64_t reserved:62;
+    } reg_field;
+    struct {
+        uint32_t lo32;
+        uint32_t hi32;
+    } reg32;
+    uint64_t reg64;
+} CHx_INTSTATUS;
+
 /* status of the DMA engine */
 typedef enum DMAStatus {
     DMA_STATUS_IDLE,
@@ -131,6 +144,7 @@ typedef struct DMAEngine {
 
     CHx_CFG cfg;
     CHx_CTL ctl;
+    CHx_INTSTATUS int_status;
 } DMAEngine;
 
 #define DW_AXI_DMAC_REG_GET_DMA_CTX_CHANNEL(addr) ((addr-COMMON_REG_LEN)/CHAN_REG_LEN)

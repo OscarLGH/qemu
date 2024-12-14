@@ -123,6 +123,8 @@ static void dw_axi_dmac_linklist_mblk_transfer(DW_AXI_DMACDevice *dev, int chan)
         //offset += sizeof(*linklist_desc);
     }
     free(linklist_desc);
+    dma->int_status.reg_field.BLOCK_TRR_DONE_IntStat = 0x1;
+    dma->int_status.reg_field.DMA_TFR_DONE_IntStat = 0x1;
     dw_axi_dmac_irq_raise(dev, chan);
 }
 

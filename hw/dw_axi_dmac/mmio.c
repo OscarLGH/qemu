@@ -55,10 +55,22 @@ static uint64_t dw_axi_dmac_bar0_read(void *opaque, hwaddr addr, unsigned int si
     if (!dw_axi_dmac_bar0_valid_access(addr, size))
         return val;
 
-    //printf("qemu mmio read: addr = %lx val = %lx\n", addr, val);
+    //printf("qemu mmio bar0 read: addr = %lx val = %lx\n", addr, val);
 
-    int chan = DW_AXI_DMAC_REG_GET_DMA_CTX_CHANNEL(addr);
-    qemu_log_mask(LOG_GUEST_ERROR, "chan = %d\n", chan);
+    switch(addr) {
+        case CARD_SN:
+            val = dev->sn;
+            break;
+    }
+
+    return val;
+}
+
+static uint64_t dw_axi_dmac_reg_rd_ops(DW_AXI_DMACDevice *dev, hwaddr addr, unsigned size)
+{
+    uint64_t val = 0;
+    DMAEngine *dma;
+
     if (addr < COMMON_REG_LEN) {
         if (size == 8) {
             switch(addr) {
@@ -86,38 +98,98 @@ static uint64_t dw_axi_dmac_bar0_read(void *opaque, hwaddr addr, unsigned int si
                     break;
             }
         }
-    } else {
-        switch(addr) {
-            case CARD_SN:
-                val = dev->sn;
+    } else if (addr > COMMON_REG_LEN) {
+
+        int chan = DW_AXI_DMAC_REG_GET_DMA_CTX_CHANNEL(addr);
+        dma = &dev->dma_chs[chan];
+
+        if (size == 8) {
+            switch ((addr - COMMON_REG_LEN) % CHAN_REG_LEN) {
+            case CH_SAR:
+                val = dma->sar.reg64;
                 break;
+            case CH_DAR:
+                val = dma->dar.reg64;
+                break;
+            case CH_BLOCK_TS:
+                val = dma->block_ts.reg64;
+                break;
+            case CH_CTL:
+                val = dma->ctl.reg64;
+                break;
+            case CH_LLP:
+                val = dma->llp.reg64;
+                break;
+            case CH_INTSTATUS_ENA:
+                break;
+            case CH_INTSTATUS:
+                val = dma->int_status.reg64;
+                break;
+            case CH_INTCLEAR:
+                break;
+
+            default:
+                break;
+            }
+        } else if (size == 4) {
+            switch ((addr - COMMON_REG_LEN) % CHAN_REG_LEN) {
+            case CH_SAR_L:
+                val = dma->sar.reg32.lo32;
+                break;
+            case CH_SAR_H:
+                val = dma->sar.reg32.hi32;
+                break;
+            case CH_DAR_L:
+                val = dma->dar.reg32.lo32;
+                break;
+            case CH_DAR_H:
+                val = dma->dar.reg32.hi32;
+                break;
+            case CH_BLOCK_TS_L:
+                val = dma->block_ts.reg32.lo32;
+                break;
+            case CH_BLOCK_TS_H:
+                val = dma->block_ts.reg32.hi32;
+                break;
+            case CH_CTL_L:
+                val = dma->ctl.reg32.lo32;
+                break;
+            case CH_CTL_H:
+                val = dma->ctl.reg32.hi32;
+                break;
+            case CH_CFG_L:
+                val = dma->cfg.reg32.lo32;
+                break;
+            case CH_CFG_H:
+                val = dma->cfg.reg32.hi32;
+                break;
+            case CH_LLP_L:
+                val = dma->dar.reg32.lo32;
+                break;
+            case CH_LLP_H:
+                val = dma->dar.reg32.hi32;
+                break;
+            case CH_INTSTATUS_ENA_L:
+            case CH_INTSTATUS_ENA_H:
+                break;
+            case CH_INTSTATUS_L:
+                val = dma->int_status.reg32.lo32;
+                break;
+            case CH_INTSTATUS_H:
+                val = dma->int_status.reg32.hi32;
+                break;
+            case CH_INTCLEAR_L:
+            case CH_INTCLEAR_H:
+                break;
+            }
         }
     }
-
     return val;
 }
 
-/**
- * dw_axi_dmac_bar0_write: Callback for write operations
- *
- * Write to the memory region.
- * For now, it writes to reg0 regardless of the address.
- *
- * @opaque: opaque pointer that points to instantiated object
- * @addr: address being written (relative to the Memory Region)
- * @val: value to be written
- * @size: write size in bytes (1, 2, 4, or 8)
- */
-static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
-                              unsigned size)
+static void dw_axi_dmac_reg_wr_ops(DW_AXI_DMACDevice *dev, hwaddr addr, uint64_t val, unsigned size)
 {
-    DW_AXI_DMACDevice *dev = opaque;
-    if (!dw_axi_dmac_bar0_valid_access(addr, size))
-        return;
-
-    //printf("qemu mmio: addr = %lx val = %lx size = %d\n", addr, val, size);
-
-    qemu_log_mask(LOG_GUEST_ERROR, "qemu mmio: addr = %lx val = %lx\n", addr, val);
+    qemu_log_mask(LOG_GUEST_ERROR, "qemu mmio bar0: addr = %lx val = %lx\n", addr, val);
     DMAEngine *dma;
     if (addr < COMMON_REG_LEN) {
         if (size == 8) {
@@ -222,15 +294,40 @@ static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
                 dma->dar.reg32.hi32 = val;
                 break;
             case CH_INTSTATUS_ENA_L:
-            case CH_INTSTATUS_L:
-            case CH_INTCLEAR_L:
             case CH_INTSTATUS_ENA_H:
+                break;
+            case CH_INTSTATUS_L:
+                dma->int_status.reg32.lo32 = val;
+                break;
             case CH_INTSTATUS_H:
+                dma->int_status.reg32.hi32 = val;
+                break;
+            case CH_INTCLEAR_L:
             case CH_INTCLEAR_H:
                 break;
             }
         }
     }
+}
+
+/**
+ * dw_axi_dmac_bar0_write: Callback for write operations
+ *
+ * Write to the memory region.
+ * For now, it writes to reg0 regardless of the address.
+ *
+ * @opaque: opaque pointer that points to instantiated object
+ * @addr: address being written (relative to the Memory Region)
+ * @val: value to be written
+ * @size: write size in bytes (1, 2, 4, or 8)
+ */
+static void dw_axi_dmac_bar0_write(void *opaque, hwaddr addr, uint64_t val,
+                              unsigned size)
+{
+    if (!dw_axi_dmac_bar0_valid_access(addr, size))
+        return;
+
+    printf("qemu mmio bar0 write: addr = %lx val = %lx size = %d\n", addr, val, size);
 }
 
 /* -----------------------------------------------------------------------------
@@ -316,6 +413,11 @@ static uint64_t dw_axi_dmac_bar2_read(void *opaque, hwaddr addr, unsigned int si
     uint64_t val = ~0ULL;
     if (!dw_axi_dmac_bar2_valid_access(addr, size))
         return val;
+
+    if (addr > AXI_DMAC_REG_BASE && addr < AXI_DMAC_REG_BASE + AXI_DMAC_REG_SIZE) {
+        return dw_axi_dmac_reg_rd_ops(dev, addr - AXI_DMAC_REG_BASE, size);
+    }
+
     // comm with peer
     if (dev->has_soc_backend) {
         exPktCmd cmd;
@@ -379,6 +481,12 @@ static void dw_axi_dmac_bar2_write(void *opaque, hwaddr addr, uint64_t val,
     DW_AXI_DMACDevice *dev = opaque;
     if (!dw_axi_dmac_bar2_valid_access(addr, size))
         return;
+
+    if (addr > AXI_DMAC_REG_BASE && addr < AXI_DMAC_REG_BASE + AXI_DMAC_REG_SIZE) {
+        dw_axi_dmac_reg_wr_ops(dev, addr - AXI_DMAC_REG_BASE, val, size);
+        return;
+    }
+
     // comm with peer
     if (dev->has_soc_backend) {
         exPktCmd cmd;
@@ -451,7 +559,7 @@ void dw_axi_dmac_bar2_init(DW_AXI_DMACDevice *dev, Error **errp)
     /* BAR 1 will have memory region described in bar2 (dw_axi_dmac_bar2_ops) */
     /* Keeping the BAR size as the page size of the guest */
     memory_region_init_io(&dev->bar2, OBJECT(dev), &dw_axi_dmac_bar2_ops, dev,
-                          "dw_axi_dmac-bar2", 0x400000000);
+                          "dw_axi_dmac-bar2", DW_AXI_DMAC_HW_BAR2_END);
     dev->bar2.disable_reentrancy_guard = true;
     pci_register_bar(&dev->pci_dev, 2, PCI_BASE_ADDRESS_MEM_TYPE_64 | PCI_BASE_ADDRESS_MEM_PREFETCH,
                      &dev->bar2);

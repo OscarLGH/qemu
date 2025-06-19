@@ -55,6 +55,7 @@
 #include "hw/acpi/aml-build.h"
 #include "qapi/qapi-visit-common.h"
 #include "hw/virtio/virtio-iommu.h"
+#include "hw/cosim_bridge/cosim_bridge.h"
 
 /* KVM AIA only supports APLIC MSI. APLIC Wired is always emulated by QEMU. */
 static bool virt_use_kvm_aia(RISCVVirtState *s)
@@ -1451,6 +1452,19 @@ static void virt_machine_init(MachineState *machine)
         object_property_set_int(OBJECT(&s->soc[i]), "num-harts",
                                 hart_count, &error_abort);
         sysbus_realize(SYS_BUS_DEVICE(&s->soc[i]), &error_fatal);
+
+        object_initialize_child(OBJECT(machine), "riscv.cosim_bridge", &s->co_bridge[i],
+                                TYPE_COSIM_BRIDGE_DEVICE);
+
+        object_property_set_uint(OBJECT(&s->co_bridge[i]), "cosim_bridge_start_addr",
+                                (1ULL << 34), &error_abort);
+
+        object_property_set_uint(OBJECT(&s->co_bridge[i]), "cosim_bridge_win_size",
+                                0x4000000000 - (1ULL << 34), &error_abort);
+
+        sysbus_realize(SYS_BUS_DEVICE(&s->co_bridge[i]), &error_fatal);
+
+        memory_region_add_subregion(get_system_memory(), s->co_bridge[i].start_address, &s->co_bridge[i].io_mem);
 
         if (virt_aclint_allowed() && s->have_aclint) {
             if (s->aia_type == VIRT_AIA_TYPE_APLIC_IMSIC) {

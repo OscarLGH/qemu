@@ -1,0 +1,3 @@
+config COSIM_BRIDGE
+    bool
+    default y if TEST_DEVICES

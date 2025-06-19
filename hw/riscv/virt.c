@@ -1129,7 +1129,7 @@ static inline DeviceState *gpex_pcie_init(MemoryRegion *sys_mem,
                              mmio_reg, high_mmio_base, high_mmio_size);
     memory_region_add_subregion(get_system_memory(), high_mmio_base,
                                 high_mmio_alias);
-
+    printf("sysbus_mmio_map\n");
     sysbus_mmio_map(SYS_BUS_DEVICE(dev), 2, pio_base);
 
     for (i = 0; i < GPEX_NUM_IRQS; i++) {
@@ -1460,11 +1460,18 @@ static void virt_machine_init(MachineState *machine)
                                 (1ULL << 34), &error_abort);
 
         object_property_set_uint(OBJECT(&s->co_bridge[i]), "cosim_bridge_win_size",
-                                0x4000000000 - (1ULL << 34), &error_abort);
+                                0x10000000000 - (1ULL << 34), &error_abort);
 
         sysbus_realize(SYS_BUS_DEVICE(&s->co_bridge[i]), &error_fatal);
 
-        memory_region_add_subregion(get_system_memory(), s->co_bridge[i].start_address, &s->co_bridge[i].io_mem);
+        MemoryRegion *mmio_alias = g_new0(MemoryRegion, 1);
+        MemoryRegion *mmio_reg = sysbus_mmio_get_region(SYS_BUS_DEVICE(&s->co_bridge[i]), 1);
+        memory_region_init_alias(mmio_alias, OBJECT(&s->co_bridge[i]), "pcie-mmio",
+                                mmio_reg, s->co_bridge[i].start_address, s->co_bridge[i].size);
+        memory_region_add_subregion(get_system_memory(), s->co_bridge[i].start_address, mmio_alias);
+        
+        //memory_region_add_subregion(get_system_memory(), s->co_bridge[i].start_address, mmio_reg);
+        sysbus_mmio_map(SYS_BUS_DEVICE(&s->co_bridge[i]), 0, s->co_bridge[i].start_address);
 
         if (virt_aclint_allowed() && s->have_aclint) {
             if (s->aia_type == VIRT_AIA_TYPE_APLIC_IMSIC) {

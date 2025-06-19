@@ -31,6 +31,7 @@ static uint64_t cosim_bridge_read(void *opaque, hwaddr addr, unsigned int size)
     CoSimBridgeDevice *dev = opaque;
     uint64_t val = 0;
 
+    printf("%s: addr = %lx, size = %d\n", __FUNCTION__, addr, size);
     if (addr < dev->start_address ||
         addr >= dev->start_address + dev->size) {
         qemu_log_mask(LOG_GUEST_ERROR, "cosim read:invalid address:%lx\n", addr);
@@ -77,6 +78,7 @@ static void cosim_bridge_write(void *opaque, hwaddr addr, uint64_t val,
 {
     CoSimBridgeDevice *dev = opaque;
 
+    printf("%s: addr = %lx, size = %d val = %lx\n", __FUNCTION__, addr, size, val);
     if (addr < dev->start_address ||
         addr >= dev->start_address + dev->size) {
         qemu_log_mask(LOG_GUEST_ERROR, "cosim bridge read:invalid address:%lx\n", addr);
@@ -127,12 +129,6 @@ static void cosim_bridge_realize(DeviceState *dev, Error **errp)
                           TYPE_COSIM_BRIDGE_DEVICE, co_dev->size);
                           
     sysbus_init_mmio(SYS_BUS_DEVICE(dev), &co_dev->io_mem);
-
-    //MemoryRegion *mmio_alias = g_new0(MemoryRegion, 1);
-    MemoryRegion *mmio_reg = sysbus_mmio_get_region(SYS_BUS_DEVICE(dev), 1);
-    memory_region_init_alias(&co_dev->io_mem, OBJECT(dev), "pcie-mmio",
-                             mmio_reg, co_dev->start_address, co_dev->size);
-    //memory_region_add_subregion(get_system_memory(), co_dev->start_address, mmio_alias);
 
     for (i = 0; i < 1024; i++) {
         sysbus_init_irq(SYS_BUS_DEVICE(dev), &co_dev->irq[i]);

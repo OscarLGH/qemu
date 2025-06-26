@@ -42,7 +42,7 @@ static uint64_t cosim_bridge_read(void *opaque, hwaddr addr, unsigned int size)
     if (dev->has_soc_backend) {
         exPktCmd cmd;
         cmd.type = EX_PKT_RD;
-        cmd.addr = addr;
+        cmd.addr = addr + dev->start_address;
         cmd.length = size;
         cmd.data = 0;
 
@@ -56,7 +56,7 @@ static uint64_t cosim_bridge_read(void *opaque, hwaddr addr, unsigned int size)
 
         val = cmd.data;
     } else {
-        printf( "cosim read:addr = %lx size = %d!\n", addr, size);
+        printf( "cosim read:addr = %lx size = %d.\n", addr, size);
     }
 
     return val;
@@ -89,7 +89,7 @@ static void cosim_bridge_write(void *opaque, hwaddr addr, uint64_t val,
     if (dev->has_soc_backend) {
         exPktCmd cmd;
         cmd.type = EX_PKT_WR;
-        cmd.addr = addr;
+        cmd.addr = addr + dev->start_address;
         cmd.length = size;
         cmd.data = val;
 
@@ -97,8 +97,52 @@ static void cosim_bridge_write(void *opaque, hwaddr addr, uint64_t val,
         if (size_fifo != sizeof(cmd))
             qemu_log_mask(LOG_GUEST_ERROR, "cosim bridge write:write req size:%d\n", size_fifo);
     } else {
-        printf( "cosim bridge write:addr = %lx size = %d, value = %lx\n", addr, size, val);
+        //printf( "cosim bridge write:addr = %lx size = %d, value = %lx\n", addr, size, val);
     }
+}
+
+static void pipe_read_event(void *opaque)
+{
+    CoSimBridgeDevice *dev = opaque;
+    int fd = dev->rx_req_fd;
+    exPktCmd cmd;
+    ssize_t n = read(fd, (char *)&cmd, sizeof(cmd));
+
+    if (n > 0) {
+        if (cmd.type == EX_PKT_IRQ) {
+            printf("trigger interrupt:%lx\n", cmd.data);
+            //dw_axi_dmac_irq_raise((CoSimBridgeDevice *)opaque, cmd.data);
+        }
+    } else if (n == 0) {
+        qemu_set_fd_handler(fd, NULL, NULL, NULL);
+        close(fd);
+    } else if (errno != EAGAIN && errno != EWOULDBLOCK) {
+        perror("read");
+        qemu_set_fd_handler(fd, NULL, NULL, NULL);
+        close(fd);
+    }
+}
+
+void cosim_bridge_start_async_irq_listener(CoSimBridgeDevice *dev)
+{
+    if (dev->has_soc_backend) {
+        dev->rx_req_fd = open(dev->rx_req_fd_name, O_RDONLY, 0666);
+        if (dev->rx_req_fd < 0) {
+            fprintf(stderr, "Failed to open pipe: %s\n", dev->rx_req_fd_name);
+            return;
+        }
+
+        dev->rx_resp_fd = open(dev->rx_resp_fd_name, O_WRONLY, 0666);
+        if (dev->rx_resp_fd < 0) {
+            fprintf(stderr, "Failed to open pipe: %s\n", dev->rx_resp_fd_name);
+            return;
+        }
+    } else {
+        return;
+    }
+
+    //AioContext *aio_context = qemu_get_aio_context();
+    qemu_set_fd_handler(dev->rx_req_fd, pipe_read_event, NULL, (void *)dev);
 }
 
 const MemoryRegionOps cosim_bridge_ops = {
@@ -130,17 +174,36 @@ static void cosim_bridge_realize(DeviceState *dev, Error **errp)
                           
     sysbus_init_mmio(SYS_BUS_DEVICE(dev), &co_dev->io_mem);
 
-    for (i = 0; i < 1024; i++) {
+    sysbus_mmio_map(SYS_BUS_DEVICE(dev), co_dev->start_address, co_dev->start_address);
+
+    cosim_bridge_start_async_irq_listener(co_dev);
+
+    for (i = 0; i < 512; i++) {
         sysbus_init_irq(SYS_BUS_DEVICE(dev), &co_dev->irq[i]);
+        sysbus_connect_irq(SYS_BUS_DEVICE(dev), i, co_dev->irq[i]);
     }
+
+    printf("opening fifo:%s\n", co_dev->tx_req_fd_name);
+    co_dev->tx_req_fd = open(co_dev->tx_req_fd_name, O_WRONLY, 0666);
+    if (co_dev->tx_req_fd == -1) {
+        printf("open fifo %s failed.\n", co_dev->tx_req_fd_name);
+    }
+
+    printf("opening fifo:%s\n", co_dev->tx_resp_fd_name);
+    co_dev->tx_resp_fd = open(co_dev->tx_resp_fd_name, O_RDONLY, 0666);
+    if (co_dev->tx_resp_fd == -1) {
+        printf("open fifo %s failed.\n", co_dev->tx_req_fd_name);
+    }
+
+    printf("%s %d\n", __FUNCTION__, __LINE__);
 }
 
 static Property cosim_bridge_dev_properties[] = {
     DEFINE_PROP_BOOL("has_soc_backend", CoSimBridgeDevice, has_soc_backend,
                      false),
-    DEFINE_PROP_UINT64("cosim_bridge_start_addr", CoSimBridgeDevice, start_address,
+    DEFINE_PROP_UINT64("start_addr", CoSimBridgeDevice, start_address,
                      0),
-    DEFINE_PROP_UINT64("cosim_bridge_win_size", CoSimBridgeDevice, size,
+    DEFINE_PROP_UINT64("win_size", CoSimBridgeDevice, size,
                      0x10000),
     DEFINE_PROP_STRING("tx_req_fd_name", CoSimBridgeDevice, tx_req_fd_name),
     DEFINE_PROP_STRING("tx_resp_fd_name", CoSimBridgeDevice, tx_resp_fd_name),
@@ -172,6 +235,7 @@ static void cosim_bridge_class_init(ObjectClass *klass, void *class_data)
     set_bit(DEVICE_CATEGORY_MISC, device_class->categories);
     device_class->desc = COSIM_BRIDGE_DEVICE_DESC;
     device_class->realize = cosim_bridge_realize;
+    device_class->user_creatable = true;
 
     device_class_set_props(device_class, cosim_bridge_dev_properties);
 }

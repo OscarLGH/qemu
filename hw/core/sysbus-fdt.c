@@ -37,6 +37,7 @@
 #include "hw/vfio/vfio-amd-xgbe.h"
 #include "hw/display/ramfb.h"
 #include "hw/arm/fdt.h"
+#include "hw/cosim_bridge/cosim_bridge.h"
 
 /*
  * internal struct that contains the information to create dynamic
@@ -495,6 +496,7 @@ static const BindingEntry bindings[] = {
     TYPE_BINDING(TYPE_TPM_TIS_SYSBUS, add_tpm_tis_fdt_node),
 #endif
     TYPE_BINDING(TYPE_RAMFB_DEVICE, no_fdt_node),
+    TYPE_BINDING(TYPE_COSIM_BRIDGE_DEVICE, no_fdt_node),
     TYPE_BINDING("", NULL), /* last element */
 };
 

@@ -9,6 +9,9 @@
 
 #include "qemu/osdep.h"
 #include "hw/sysbus.h"
+#include "qemu/thread.h"
+#include "qemu/main-loop.h"
+#include "migration/vmstate.h"
 
 /*
  * Declare the object type for COSIM_BRIDGEDevice and all boilerplate code
@@ -69,5 +72,8 @@ typedef struct CoSimBridgeDeviceClass {
      */
     SysBusDeviceClass parent_class;
 } CoSimBridgeDeviceClass;
+
+
+void cosim_bridge_start_async_irq_listener(CoSimBridgeDevice *dev);
 
 #endif /* COSIM_BRIDGE_H */
